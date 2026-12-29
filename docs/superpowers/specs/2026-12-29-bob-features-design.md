@@ -114,6 +114,30 @@ Rules:
 - Update the model comment and `references/consumption-estimates.md` in the skill
   after verification.
 
+## 1b. Pricing precision (energy, detergent, tariff)
+
+Prices must not be truncated to whole cents: real tariffs look like EUR 0.3529 per kWh
+and detergent doses like EUR 0.1234. All price inputs accept four decimal places and
+are stored as integers in units of **0.0001 €** (`e4`: €0.3529 = 3529).
+
+- `SET_ENERGY_PRICE` (`energy_price`) and `SET_DETERGENT_PRICE` (`detergent_price`)
+  keep their API/setting names and semantics (0 = unset), but their numeric value is
+  now in `e4` units (0..100000, i.e. up to €10.00 per kWh/dose). Web settings special-
+  case these two fields as decimal euro inputs (step 0.0001, four decimals shown) and
+  convert to/from the integer e4 value; hints/labels in all languages say €/kWh and
+  €/dose instead of "euro cents".
+- NVS migration: new keys `energy_pr4` / `det_pr4`; on `settings_init()`, if the new
+  key is absent and the old `energy_price` / `det_price` key holds a value, load old
+  value × 100 into the new key (old max 1000 → 100000). If the new key exists, never
+  migrate again. Keep old keys untouched.
+- `cycle_cost_cents`: €e4 total = `wh * energy_price_e4 / 1000 + detergent_price_e4 *
+  doses`, then round once to whole cents; the device caption still shows `€x.xx`.
+  History stores exact `cost_e4` per record and sums totals in e4; APIs expose
+  `cost_e4` plus a formatted euro string; UI shows two decimals.
+- Tariff day-ahead prices use **EUR per kWh** floats (e.g. `0.3529`) in the MQTT
+  payload, parsed and stored internally as int32 e4 (negative allowed). No cents-only
+  inputs anywhere.
+
 ## 2. Native maintenance tracking
 
 State lives in the stats blob (NVS, see §3): `maint_count` (uint16), `maint_reset_unix`
@@ -141,13 +165,13 @@ uint, default 20, range 0..250, 0 = off, remote-only, group Maintenance).
 ### Storage
 
 - **History ring** in the existing `storage` partition (label `storage`, subtype
-  any), first 64 KiB reserved: 16 sectors × 85 records × 48 bytes = 1,360 records.
+  any), first 64 KiB reserved: 16 sectors × 64 records × 64 bytes = 1,024 records.
   Raw `esp_partition_read/write/erase_range`, sector erased before it is reused.
   Each record has magic/version, monotonic seq, fields and CRC16. Boot scans slots
   for the newest valid seq; append overwrites the oldest slot (ring). The rest of the
   partition stays unused and the reservation is documented in the code.
 - **Stats blob** in NVS namespace `openrinse`, key `stats`, with version/CRC:
-  all-time totals (completed cycles, water mL, energy Wh, cost cents), maintenance
+  all-time totals (completed cycles, water mL, energy Wh, cost e4), maintenance
   counters, health warning bitmask and `maint_due_logged`. Written after each recorded
   cycle end (frequent enough for wear levelling; small blob).
 - **Pure module** `history.c/h`: record layout, encode/decode, CRC, ring logic over
@@ -164,8 +188,8 @@ are **not** recorded and do not enter totals; `LINK_END_START_FAILED` is likewis
 a history record or total (the event log keeps the failure). Fields: `seq`, `start_unix` (0 if clock invalid), `duration_s` (active seconds
 from `end_active_s`/elapsed), `cycle_id`/`custom minutes`/`temp_c`, `source` (cmd_src),
 `end_reason` (`link_end`), `fault` code, estimated `energy_wh`, `water_ml`,
-`cost_cents` (only for completed cycles; 0 otherwise), `heat_rate` and `prefill_s`
-health fields (see §5), flags (e.g. clock was valid, fixed supply).
+`cost_e4` (0.0001 €; only for completed cycles; 0 otherwise), `heat_rate` and
+`prefill_s` health fields (see §5), flags (e.g. clock was valid, fixed supply).
 
 - Cycle start points are captured by the command layer on a successful launch
   (`hist_note_start(&sel, src)`), because the STM32 reports Custom as recipe 0xff and
@@ -176,8 +200,8 @@ health fields (see §5), flags (e.g. clock was valid, fixed supply).
   and maintenance; cancelled/aborted entries show in the history table with their
   result and duration but do not add water/energy/cost.
 - Use `cycle_water_ml`, `cycle_energy_wh` and a new pure `cycle_cost_cents(sel,
-  energy_price_ct, detergent_price_ct)` helper (shared with `layout.c`) to fill the
-  values.
+  energy_price_e4, detergent_price_e4)` helper (shared with `layout.c`) to fill the
+  values; store its exact cost in `cost_e4` (see §1b).
 - History ring reservation is cleared by `POST /api/history/clear`: erase the 16
   sectors, reset totals to zero, keep maintenance counters (separate reset) and
   recompute health basis. Log `EV_HISTORY_CLEAR`.
@@ -186,7 +210,7 @@ health fields (see §5), flags (e.g. clock was valid, fixed supply).
 
 - `GET /api/history?n=20` (max 100): JSON with totals, maintenance, health summary
   and newest-first records (`start`, `duration_s`, `cycle`, `custom minutes/temp`,
-  `result`, `energy_wh`, `water_ml`, `cost_cents`, `source`).
+  `result`, `energy_wh`, `water_ml`, `cost_e4`, `source`).
 - Web UI: new **History** nav tab/card with totals (completed cycles, water L,
   energy kWh, cost €), maintenance progress + Reset button, health block, and a
   recent-runs table with a Refresh button; “Clear history” with confirm.
@@ -294,11 +318,12 @@ last ≤16 history records (cached in RAM at boot):
   Payload is a JSON object, max `MQTT_PAYLOAD_MAX` (1024 B), parsed by
   `mqtt.c` into a RAM-only forecast (no NVS; cleared/stale after reboot):
   ```
-  {"start": "2026-12-29T23:00:00+01:00" | <unix>, "step": 3600, "prices": [24.5, 21.1, ...]}
+  {"start": "2026-12-29T23:00:00+01:00" | <unix>, "step": 3600, "prices": [0.245, 0.211, ...]}
   ```
-  `prices` are **euro cents per kWh** (float, negative allowed); `step` 300..3600 s;
-  max 96 slots. Also accept `{"prices":[{"start": "...", "price": 21.1}, ...]}` with
-  explicit starts (step inferred/optional 3600 for omitted), subject to the
+  - `prices` are **EUR per kWh** floats (e.g. `0.3529`, negative allowed; parsed into
+    e4); `step` 300..3600 s; max 96 slots. Also accept
+    `{"prices":[{"start": "...", "price": 0.211}, ...]}` with
+    explicit starts (step inferred/optional 3600 for omitted), subject to the
   1024-byte payload limit (compact form is the one that carries a full 96-slot day).
   Invalid/oversize payloads are rejected and logged (`EV_TARIFF_FORECAST` with
   result/age). Retained `cmd/prices` messages **are accepted**: exempt this topic
