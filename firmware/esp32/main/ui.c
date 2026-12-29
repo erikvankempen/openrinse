@@ -413,6 +413,7 @@ void ui_start(void)
 
 	lvgl_port_lock(0);
 	lay_build();
+	nav_home();		// open the idle menu on the last used cycle after boot
 	splash_until = esp_timer_get_time() + SPLASH_US;
 	lv_timer_create(tick, TICK_MS, NULL);
 	lvgl_port_unlock();
