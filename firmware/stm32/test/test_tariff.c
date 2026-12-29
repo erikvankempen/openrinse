@@ -127,3 +127,17 @@ TEST(tariff_cheapest)
 	plan.source = TARIFF_SOURCE_OFF;
 	CHECK(!tariff_cheapest_start(&plan, now, deadline, 3600, &start));
 }
+
+TEST(tariff_price)
+{
+	uint8_t mask[TARIFF_MASK_BYTES];
+
+	setenv("TZ", "UTC0", 1);
+	tzset();
+	memset(mask, 0, sizeof(mask));
+	mask[2] = 0x01;	// Monday 23:00 cheap
+	CHECK_EQ(tariff_price_e4(3500, 2100, mask, tm_utc(2026, 12, 28, 22, 0)), 3500);
+	CHECK_EQ(tariff_price_e4(3500, 2100, mask, tm_utc(2026, 12, 28, 23, 0)), 2100);
+	CHECK_EQ(tariff_price_e4(3500, 0, mask, tm_utc(2026, 12, 28, 23, 0)), 3500);
+	CHECK_EQ(tariff_price_e4(3500, 2100, mask, 0), 3500);
+}

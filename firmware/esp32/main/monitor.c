@@ -13,6 +13,7 @@
 #include "link_master.h"
 #include "monitor.h"
 #include "settings.h"
+#include "tariff_state.h"
 #include "wallclock.h"
 
 static const char *TAG = "mon";
@@ -130,9 +131,12 @@ static void finish_cycle(const struct linkm_snapshot *s)
 	rec.end_reason = (uint8_t)s->end_reason;
 	rec.fault = abort ? s->st.fault : 0;
 	if (s->end_reason == LINK_END_DONE) {
+		time_t when = rec.start_unix ? (time_t)rec.start_unix : time(NULL);
+
 		rec.energy_wh = cycle_energy_wh(&sel);
 		rec.water_ml = cycle_water_ml(&sel);
-		rec.cost_e4 = cycle_cost_e4(&sel, settings_get(SET_ENERGY_PRICE), settings_get(SET_DETERGENT_PRICE));
+		rec.cost_e4 = cycle_cost_e4(&sel, tariff_state_energy_price_e4(when),
+					    settings_get(SET_DETERGENT_PRICE));
 	}
 	if (cyc.flags & 2 && cyc.prefill_s != HIST_UNKNOWN_U16)
 		rec.prefill_s = cyc.prefill_s;

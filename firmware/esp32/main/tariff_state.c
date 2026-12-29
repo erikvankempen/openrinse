@@ -1,4 +1,5 @@
 #include <string.h>
+#include <time.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -58,4 +59,18 @@ void tariff_state_plan(struct tariff_plan *out)
 	if (!tariff_mask_parse(hex, out->mask))
 		memset(out->mask, 0, sizeof(out->mask));
 	tariff_state_get(&out->fc);
+}
+
+uint32_t tariff_state_energy_price_e4(time_t when)
+{
+	uint32_t peak = settings_get(SET_ENERGY_PRICE), offpeak = settings_get(SET_ENERGY_OFFPEAK_PRICE);
+	char hex[TARIFF_MASK_HEX + 1];
+	uint8_t mask[TARIFF_MASK_BYTES];
+
+	if (settings_get(SET_TARIFF_SOURCE) != TARIFF_SOURCE_TWO || !offpeak)
+		return peak;
+	settings_get_str(SET_TARIFF_CHEAP_HOURS, hex, sizeof(hex));
+	if (!tariff_mask_parse(hex, mask))
+		return peak;
+	return tariff_price_e4(peak, offpeak, mask, when);
 }

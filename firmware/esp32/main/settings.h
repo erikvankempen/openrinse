@@ -30,7 +30,7 @@ enum setting_id {
 	SET_SHOW_WATER,			// show estimated fill water in the cycle caption; default on
 	SET_SHOW_ENERGY,		// show estimated energy in the cycle caption; default on
 	SET_SHOW_COST,			// show estimated cost in the cycle caption when a price is set; default on
-	SET_ENERGY_PRICE,		// euro cents per kWh, 0: cost hidden; default 0
+	SET_ENERGY_PRICE,		// euro 1/10000 per kWh (peak/standard), 0: cost hidden; default 0
 	SET_DETERGENT_PRICE,		// euro cents per detergent dose, 0: no detergent cost; default 0
 	SET_HIDDEN_CYCLES,		// bit per enum cycle_id, hidden in the normal cycle list; default Daily/Glass/Fruit; not all
 	SET_FILL_MELODY,		// melodies: RTTTL, MELODY_OFF, or empty (default): built-in
@@ -61,6 +61,7 @@ enum setting_id {
 	SET_TARIFF_SOURCE,		// enum tariff_source
 	SET_TARIFF_CHEAP_HOURS,		// 42 hex chars: 168 local cheap hours, Monday 00:00 first
 	SET_CUSTOM_PRESETS,		// internal: saved custom preset list
+	SET_ENERGY_OFFPEAK_PRICE,	// euro 1/10000 per kWh during off-peak hours; 0 uses peak
 	SET_COUNT
 };
 

@@ -95,7 +95,7 @@ Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) 
   - Starts at the planned time once the machine is idle, the door is closed and the tank is full; "Start now" or cancel any time
   - Home Assistant: "Scheduled start" and "Scheduled finish" datetime entities (MQTT `cmd/schedule_start`, `cmd/schedule_finish`); HTTP `POST /api/schedule`
   - Cheapest-by tariff scheduling (web UI: mode "Cheapest by" / MQTT `cmd/schedule_cheapest` / HTTP `{"cheapest":true,"finish_unix":...}`) picks the cheapest minute-aligned start before a finish deadline
-- Tariff settings (web UI only): two-tariff weekly schedule as a 7×24 hour grid (`tariff_cheap_hours`, 42-char hex mask) or day-ahead prices via MQTT
+- Tariff settings (web UI only): two-tariff weekly schedule (`tariff_cheap_hours`, 42-char hex mask; drag to paint or click a day) with peak and off-peak energy prices used for cycle/history cost estimates, or day-ahead prices via MQTT
 - Saved custom-cycle presets (web UI, device main menu before Custom, and `/api/presets`)
 - Browser history page: totals for cycles/water/energy/cost (prices in €0.0001 units, shown as euro decimals in settings), recent runs, maintenance counter/reset and health warnings
 - Filter and heating-pad maintenance reminder: cycle counter with configurable interval (`maintenance_interval`, default 20), idle-screen warning and one-click reset; also Home Assistant button/sensors

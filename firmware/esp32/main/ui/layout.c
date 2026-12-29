@@ -10,6 +10,7 @@
 #include "display.h"
 #include "layout.h"
 #include "settings.h"
+#include "tariff_state.h"
 #include "splash.h"
 #include "wallclock.h"
 #include "wave.h"
@@ -1306,9 +1307,11 @@ void cycle_estimate(const struct cycle_sel *sel)
 		f.cons_text[i][0] = 0;
 	}
 	if (wh && settings_get(SET_SHOW_COST)) {
-		uint32_t eprice = settings_get(SET_ENERGY_PRICE), dprice = settings_get(SET_DETERGENT_PRICE);
+		uint32_t peak = settings_get(SET_ENERGY_PRICE), off = settings_get(SET_ENERGY_OFFPEAK_PRICE);
+		uint32_t dprice = settings_get(SET_DETERGENT_PRICE);
+		uint32_t eprice = tariff_state_energy_price_e4(time(NULL));
 
-		if (eprice || dprice) {
+		if (peak || off || dprice) {
 			cents = cycle_cost_cents(sel, eprice, dprice);
 			cost = true;
 		}

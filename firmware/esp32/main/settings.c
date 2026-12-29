@@ -158,6 +158,13 @@ static const struct setting_def defs[SET_COUNT] = {
 		.label = S_SET_ENERGY_PRICE, .hint = S_SET_ENERGY_PRICE_HINT,
 		.group = S_GRP_CONSUMPTION,
 	},
+	[SET_ENERGY_OFFPEAK_PRICE] = {
+		.name = "energy_offpeak_price", .nvs_key = "energy_off_pr4", .type = SETTING_UINT,
+		.access = SETTING_REMOTE, .log_id = EVLOG_SET_ENERGY_OFFPEAK_PRICE,
+		.def = 0, .max = 100000,
+		.label = S_SET_ENERGY_OFFPEAK_PRICE, .hint = S_SET_ENERGY_OFFPEAK_PRICE_HINT,
+		.group = S_GRP_CONSUMPTION,
+	},
 	[SET_DETERGENT_PRICE] = {
 		.name = "detergent_price", .nvs_key = "det_pr4", .type = SETTING_UINT,
 		.access = SETTING_REMOTE, .log_id = EVLOG_SET_DETERGENT_PRICE,

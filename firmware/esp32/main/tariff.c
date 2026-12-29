@@ -75,6 +75,14 @@ bool tariff_mask_cheap(const uint8_t mask[TARIFF_MASK_BYTES], time_t t)
 	return bit_get(mask, day * 24 + (unsigned)tm.tm_hour);
 }
 
+uint32_t tariff_price_e4(uint32_t peak_e4, uint32_t offpeak_e4, const uint8_t mask[TARIFF_MASK_BYTES],
+			 time_t when)
+{
+	if (!offpeak_e4 || when <= 0)
+		return peak_e4;
+	return tariff_mask_cheap(mask, when) ? offpeak_e4 : peak_e4;
+}
+
 // ---- forecast JSON (only the two documented shapes) ----
 
 static const char *skip_ws(const char *p)

@@ -22,6 +22,9 @@ bool tariff_mask_parse(const char *hex, uint8_t mask[TARIFF_MASK_BYTES]);
 void tariff_mask_format(const uint8_t mask[TARIFF_MASK_BYTES], char hex[TARIFF_MASK_HEX + 1]);
 // true when the local hour of t is marked cheap
 bool tariff_mask_cheap(const uint8_t mask[TARIFF_MASK_BYTES], time_t t);
+// Energy price for a start time: off-peak price during cheap hours when set, else peak
+uint32_t tariff_price_e4(uint32_t peak_e4, uint32_t offpeak_e4, const uint8_t mask[TARIFF_MASK_BYTES],
+			 time_t when);
 
 struct tariff_slot {
 	uint32_t start;

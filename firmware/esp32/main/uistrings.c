@@ -24,8 +24,8 @@ static const char *const table[S_COUNT] = {
 	[S_SET_SHOW_ENERGY_HINT]		= "Estimated energy under the cycle chips",
 	[S_SET_SHOW_COST]			= "Show cost",
 	[S_SET_SHOW_COST_HINT]			= "Estimated energy and detergent cost; only shown when a price is set",
-	[S_SET_ENERGY_PRICE]			= "Energy price (€/kWh)",
-	[S_SET_ENERGY_PRICE_HINT]		= "Euro per kWh, up to 4 decimals; 0 hides the cost. Example: 0.3529",
+	[S_SET_ENERGY_PRICE]			= "Peak energy price (€/kWh)",
+	[S_SET_ENERGY_PRICE_HINT]		= "Peak/standard energy price in euro per kWh with up to 4 decimals; 0 hides cost. Used outside off-peak hours with Two-tariff. Example: 0.3529",
 	[S_SET_DETERGENT_PRICE]			= "Detergent price (€/dose)",
 	[S_SET_DETERGENT_PRICE_HINT]		= "Euro per dose, up to 4 decimals; 0 omits the detergent cost",
 	[S_SET_FILL]				= "Fill",
@@ -359,12 +359,14 @@ static const char *const table[S_COUNT] = {
 	[S_TARIFF_TWO] = "Two-tariff",
 	[S_TARIFF_MQTT] = "Day-ahead (MQTT)",
 	[S_SET_TARIFF_CHEAP] = "Cheap hours",
-	[S_SET_TARIFF_CHEAP_HINT] = "Hours in the local week that are off-peak (Monday first), used with Two-tariff",
+	[S_SET_TARIFF_CHEAP_HINT] = "Drag across hours to mark off-peak hours; click a day to toggle it. Used with Two-tariff",
 	[S_MAINT_DUE] = "Clean filter and heating pad",
 	[S_MAINT_RESET] = "Reset filter counter",
 	[S_MAINT_RESET_HINT] = "Clears the filter and heating pad cycle counter",
 	[S_PRESET] = "Saved custom program",
 	[S_ERR_TARIFF] = "No suitable tariff window",
+	[S_SET_ENERGY_OFFPEAK_PRICE] = "Off-peak energy price (€/kWh)",
+	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Off-peak price in euro per kWh during cheap hours with Two-tariff; 0 uses the peak price. Example: 0.2100",
 };
 
 static const char *const *const tables[LANG_COUNT] = {
