@@ -163,15 +163,14 @@ static int slot_cmp(const void *a, const void *b)
 	return x->start < y->start ? -1 : x->start > y->start ? 1 : 0;
 }
 
-bool tariff_forecast_parse(const char *json, uint32_t now, struct tariff_forecast *out)
+static bool forecast_parse(const char *json, uint32_t now, struct tariff_forecast *f, double *vals)
 {
-	struct tariff_forecast f;
 	uint32_t start = 0, step = 3600;
 	bool have_start = false, have_prices = false;
 	const char *p = skip_ws(json);
 
-	memset(&f, 0, sizeof(f));
-	f.updated_unix = now;
+	memset(f, 0, sizeof(*f));
+	f->updated_unix = now;
 	if (!p || *p != '{')
 		return false;
 	p++;
@@ -244,9 +243,9 @@ bool tariff_forecast_parse(const char *json, uint32_t now, struct tariff_forecas
 						}
 						return false;
 					}
-					if (!hs || !hp || f.count >= TARIFF_SLOTS_MAX)
+					if (!hs || !hp || f->count >= TARIFF_SLOTS_MAX)
 						return false;
-					f.slots[f.count++] = (struct tariff_slot){ .start = st, .price_e4 = eur_to_e4(pr) };
+					f->slots[f->count++] = (struct tariff_slot){ .start = st, .price_e4 = eur_to_e4(pr) };
 					q = skip_ws(q);
 					if (*q == ',') {
 						q++;
@@ -258,20 +257,19 @@ bool tariff_forecast_parse(const char *json, uint32_t now, struct tariff_forecas
 					}
 					return false;
 				}
-				if (!f.count)
+				if (!f->count)
 					return false;
-				for (unsigned i = 0; i < f.count; i++)
-					f.slots[i].end = i + 1 < f.count ? f.slots[i + 1].start : f.slots[i].start + step;
+				for (unsigned i = 0; i < f->count; i++)
+					f->slots[i].end = i + 1 < f->count ? f->slots[i + 1].start : f->slots[i].start + step;
 			} else {
-				double vals[TARIFF_SLOTS_MAX];
-
+			
 				for (;;) {
 					double v;
 
 					q = parse_number(q, &v);
-					if (!q || f.count >= TARIFF_SLOTS_MAX)
+					if (!q || f->count >= TARIFF_SLOTS_MAX)
 						return false;
-					vals[f.count++] = v;
+					vals[f->count++] = v;
 					q = skip_ws(q);
 					if (*q == ',') {
 						q++;
@@ -283,12 +281,12 @@ bool tariff_forecast_parse(const char *json, uint32_t now, struct tariff_forecas
 					}
 					return false;
 				}
-				if (!have_start || !f.count)
+				if (!have_start || !f->count)
 					return false;
-				for (unsigned i = 0; i < f.count; i++) {
-					f.slots[i].start = start + i * step;
-					f.slots[i].end = f.slots[i].start + step;
-					f.slots[i].price_e4 = eur_to_e4(vals[i]);
+				for (unsigned i = 0; i < f->count; i++) {
+					f->slots[i].start = start + i * step;
+					f->slots[i].end = f->slots[i].start + step;
+					f->slots[i].price_e4 = eur_to_e4(vals[i]);
 				}
 			}
 		} else {
@@ -305,14 +303,33 @@ bool tariff_forecast_parse(const char *json, uint32_t now, struct tariff_forecas
 		}
 		return false;
 	}
-	if (!have_prices || !f.count || *skip_ws(p))
+	if (!have_prices || !f->count || *skip_ws(p))
 		return false;
-	qsort(f.slots, f.count, sizeof(f.slots[0]), slot_cmp);
-	for (unsigned i = 0; i < f.count; i++)
-		if (f.slots[i].end <= f.slots[i].start)
+	qsort(f->slots, f->count, sizeof(f->slots[0]), slot_cmp);
+	for (unsigned i = 0; i < f->count; i++)
+		if (f->slots[i].end <= f->slots[i].start)
 			return false;
-	*out = f;
 	return true;
+}
+
+
+bool tariff_forecast_parse(const char *json, uint32_t now, struct tariff_forecast *out)
+{
+	struct tariff_forecast *f = calloc(1, sizeof(*f));
+	double *vals = malloc(TARIFF_SLOTS_MAX * sizeof(*vals));
+	bool ok;
+
+	if (!f || !vals) {
+		free(f);
+		free(vals);
+		return false;
+	}
+	ok = forecast_parse(json, now, f, vals);
+	if (ok)
+		*out = *f;
+	free(f);
+	free(vals);
+	return ok;
 }
 
 // ---- cheapest start ----

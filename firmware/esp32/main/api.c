@@ -323,7 +323,7 @@ static esp_err_t schedule_post(httpd_req_t *req)
 		time_t start;
 
 		if (rq.schedule.mode == SCHEDULE_CHEAPEST) {
-			struct tariff_plan plan;
+			static struct tariff_plan plan;	// too large for the httpd stack
 
 			tariff_state_plan(&plan);
 			if (!tariff_cheapest_start(&plan, time(NULL), rq.schedule.target, dur, &start))

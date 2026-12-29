@@ -30,7 +30,7 @@
 
 static const char *TAG = "mqtt";
 
-#define TASK_STACK		4096
+#define TASK_STACK		6144
 #define CLIENT_STACK		3072
 #define TICK_MS			200
 #define STATE_GAP_MS		1000
@@ -609,7 +609,7 @@ static void command(const char *name, const char *data)
 	size_t i;
 
 	if (!strcmp(name, "prices")) {
-		struct tariff_forecast f;
+		static struct tariff_forecast f;	// too large for the task stack
 
 		if (tariff_forecast_parse(data, (uint32_t)time(NULL), &f)) {
 			tariff_state_set(&f);
@@ -853,7 +853,7 @@ static void track_connection(void)
 
 static void mqtt_task(void *arg)
 {
-	struct rx_msg msg;
+	static struct rx_msg msg;	// too large for the task stack
 	uint32_t app_seq = 0;
 
 	for (;;) {

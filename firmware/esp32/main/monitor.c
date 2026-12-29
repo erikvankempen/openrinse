@@ -311,7 +311,7 @@ void monitor_init(void)
 		linkm_get(&s);
 		seen_ends = s.cycle_ends;
 	}
-	xTaskCreatePinnedToCore(monitor_task, "monitor", 3072, NULL, PRIO_CMD, NULL, CORE_APP);
+	xTaskCreatePinnedToCore(monitor_task, "monitor", 4096, NULL, PRIO_CMD, NULL, CORE_APP);
 }
 
 void monitor_note_start(const struct cycle_sel *sel, uint8_t src)

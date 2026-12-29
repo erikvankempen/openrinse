@@ -59,7 +59,7 @@ static int schedule_plan(const struct cmd_req *rq, time_t now, time_t *plan)
 		return CMD_OK;
 	}
 	if (rq->schedule.mode == SCHEDULE_CHEAPEST) {
-		struct tariff_plan tplan;
+		static struct tariff_plan tplan;	// too large for the task stack
 
 		tariff_state_plan(&tplan);
 		if (tplan.source == TARIFF_SOURCE_OFF)
