@@ -73,7 +73,7 @@ The OpenRobert installer will automatically create a backup, allowing you to res
 Aborting at any point before the install step leaves your dishwasher unmodified.  
 The installer backs up both controllers before writing anything; a saved backup can be used to restore the stock firmware.
 
-Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) (Chrome or Edge on a computer with a 3.3 V USB-UART adapter). It is hosted on GitHub Pages with the latest release's firmware served next to the page (`.github/workflows/pages.yml` shows the site layout). The original project's installer at `openrinse.github.io` installs upstream openrinse, not OpenRobert.
+For a complete illustrated walkthrough from opening the front panel and wiring the UART adapter through phone onboarding and home Wi-Fi, see **[GUIDE.md](GUIDE.md)**. Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) (Chrome or Edge on a computer with a 3.3 V USB-UART adapter). It is hosted on GitHub Pages with the latest release's firmware served next to the page (`.github/workflows/pages.yml` shows the site layout). The original project's installer at `openrinse.github.io` installs upstream openrinse, not OpenRobert.
 
 ## Features
 
@@ -228,6 +228,7 @@ Attach ~2mm thick pieces of foam (as soft as possible, cut thinner strips if it'
 | `firmware/stubby` | ESP installer stub for backup / recon / install |
 | `firmware/cmake` | Version and build id |
 | `installer` | Web Serial installer |
+| `GUIDE.md` | Illustrated setup guide from hardware wiring to home Wi-Fi onboarding |
 | `THIRD_PARTY.md` | Third-party components and licences |
 | `LICENSES/` | Licence texts of third-party components |
 

@@ -1219,8 +1219,8 @@ static void qr_build(lv_obj_t *scr)
 	lv_obj_set_style_bg_opa(qr_overlay, LV_OPA_COVER, 0);
 	lv_obj_add_event_cb(qr_overlay, qr_draw, LV_EVENT_DRAW_MAIN, NULL);
 	qr_title = qr_label(qr_overlay, &font_label, COL_ON_SURFACE, QR_Y + QR_PIX + 20);
-	qr_detail = qr_label(qr_overlay, &font_small, COL_ON_SURFACE_VAR, QR_Y + QR_PIX + 40);
-	qr_back = qr_label(qr_overlay, &font_small, COL_ON_SURFACE_VAR, QR_Y + QR_PIX + 56);
+	qr_detail = qr_label(qr_overlay, &font_caption, COL_ON_SURFACE_VAR, QR_Y + QR_PIX + 40);
+	qr_back = qr_label(qr_overlay, &font_caption, COL_ON_SURFACE_VAR, QR_Y + QR_PIX + 56);
 	lv_obj_add_flag(qr_overlay, LV_OBJ_FLAG_HIDDEN);
 }
 
