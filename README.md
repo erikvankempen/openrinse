@@ -128,6 +128,7 @@ Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) 
 **Network**
 - Local only except for update check which can be disabled
 - Web UI: status, start, all settings, log, debug
+- Device Settings → Phone setup: QR code to join the setup access point (captive portal opens setup) after first install, or QR code opening the web UI on the local network once connected to Wi-Fi
 - Home Assistant autodiscovery via MQTT
 - Remote start (disabled by default)
 - Optional web password

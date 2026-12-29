@@ -24,7 +24,7 @@ struct screen {
 	bool local_ok;			// OK only from the device keys, not from key injection
 };
 
-extern const struct screen scr_idle, scr_custom, scr_delay, scr_settings, scr_visible, scr_maintenance, scr_network, scr_cassette;
+extern const struct screen scr_idle, scr_custom, scr_delay, scr_settings, scr_visible, scr_maintenance, scr_network, scr_cassette, scr_qr;
 extern const struct screen scr_empty;
 extern const struct screen scr_stm32, scr_update, scr_link, scr_end, scr_fault, scr_pump, scr_paused, scr_running, scr_confirm;
 extern const struct screen scr_wait, scr_splash;

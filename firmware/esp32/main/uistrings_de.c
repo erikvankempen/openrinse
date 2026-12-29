@@ -290,7 +290,7 @@ const char *const ui_table_de[S_COUNT] = {
 	[S_CYC_FLUSH_DESC] = "Wasser für Transport ablassen.",
 	[S_CYC_CUSTOM_DESC] = "Zeit und Temperatur wählen.",
 	[S_CYC_EFFICIENT_DESC] = "Schnell, ausgewogen, alltagstauglich.",
-	[S_CYC_PRERINSE_DESC] = "Vorspülen, bevor Reste antrocknen.",
+	[S_CYC_PRERINSE_DESC] = "Spült Geschirr, bevor Essensreste antrocknen.",
 	[S_CYC_DELICATE_DESC] = "Sanft für Gläser und Kunststoff.",
 	[S_CYC_SANITIZE_DESC] = "Thermische Hygiene für Geschirr.",
 	[S_CYC_DRAIN_DESC] = "Pumpt restliches Wasser ab.",
@@ -339,4 +339,8 @@ const char *const ui_table_de[S_COUNT] = {
 	[S_ERR_TARIFF] = "Kein passendes Tariffenster",
 	[S_SET_ENERGY_OFFPEAK_PRICE] = "Niedertarif-Energiepreis (€/kWh)",
 	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Niedertarifpreis in Euro pro kWh für günstige Stunden bei Zwei Tarife; 0 verwendet den Hochtarifpreis. Beispiel: 0,2100",
+	[S_PHONE_SETUP] = "Telefon einrichten",
+	[S_PHONE_SETUP_HINT] = "QR-Code zum Verbinden eines Telefons oder Öffnen der Weboberfläche",
+	[S_QR_JOIN] = "Zum Beitreten von %s scannen",
+	[S_QR_WEB] = "Zum Öffnen der Weboberfläche scannen",
 };

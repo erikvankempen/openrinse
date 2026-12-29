@@ -50,6 +50,7 @@ static volatile uint16_t failures;
 // Manager task only
 static bool retry_pending = true, creds_connected;
 static int64_t retry_at, portal_idle_since, creds_at;
+static volatile uint32_t portal_keepalive_ms;
 
 // ---- state ----
 
@@ -135,6 +136,11 @@ static void notify(uint32_t bits)
 void wifi_portal_request(void)
 {
 	notify(NB_PORTAL);
+}
+
+void wifi_portal_keepalive(void)
+{
+	portal_keepalive_ms = (uint32_t)(esp_timer_get_time() / 1000);
 }
 
 bool wifi_pass_valid(const char *pass)
@@ -328,6 +334,8 @@ static void portal_tick(int64_t now)
 			portal_stop();
 		return;
 	}
+	if (portal_keepalive_ms && (uint32_t)now - portal_keepalive_ms < 2000)
+		portal_idle_since = now;
 	if (!ip_addr || ap_clients)
 		portal_idle_since = now;
 	else if (now - portal_idle_since >= PORTAL_IDLE_MS)

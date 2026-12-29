@@ -9,6 +9,7 @@
 
 #include "app.h"
 #include "cycles.h"
+#include "qr.h"
 #include "fonts.h"
 #include "uistrings.h"
 
@@ -99,6 +100,8 @@ __attribute__((format(printf, 1, 2)))
 void lay_msg(const char *fmt, ...);
 // Startup splash frame: black screen with the logo; replaces the layout frame until the splash ends
 void lay_splash(void);
+// Full-screen QR code frame with title/detail text; replaces the layout frame
+void lay_qr(const uint8_t modules[QR_SIZE][QR_SIZE], const char *title, const char *detail);
 
 void fmt_duration(char *buf, size_t len, unsigned s);
 void fmt_time(char *buf, size_t len, unsigned s);

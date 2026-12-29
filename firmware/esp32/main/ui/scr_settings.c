@@ -15,7 +15,7 @@
 #include "wallclock.h"
 #include "wifi.h"
 
-enum { ITEM_MAINTENANCE = SET_COUNT, ITEM_NETWORK, ITEM_PASSWORD, ITEM_FIRMWARE, ITEMS_MAX };
+enum { ITEM_MAINTENANCE = SET_COUNT, ITEM_NETWORK, ITEM_SETUP_QR, ITEM_PASSWORD, ITEM_FIRMWARE, ITEMS_MAX };
 
 // Device texts per value instead of settings_format(), and per value details; S_NONE: none
 struct device_text {
@@ -51,6 +51,7 @@ static void enter(void)
 			items[count++] = id;
 	items[count++] = ITEM_MAINTENANCE;
 	items[count++] = ITEM_NETWORK;
+	items[count++] = ITEM_SETUP_QR;
 	items[count++] = ITEM_PASSWORD;
 	items[count++] = ITEM_FIRMWARE;
 	sel = 0;
@@ -131,6 +132,8 @@ static void key(uint8_t key, const struct app_state *s)
 		nav_push(&scr_maintenance);
 	else if (item == ITEM_NETWORK)
 		nav_push(&scr_network);
+	else if (item == ITEM_SETUP_QR)
+		nav_push(&scr_qr);
 	else if (item < SET_COUNT && editable(settings_def(item)))
 		change(item);
 }
@@ -249,6 +252,10 @@ static void render(const struct app_state *s)
 		lay_ok(S_ACT_OPEN);
 	} else if (item == ITEM_NETWORK) {
 		render_network(s);
+	} else if (item == ITEM_SETUP_QR) {
+		lay_str(SL_TITLE, S_PHONE_SETUP);
+		lay_str(SL_BODY, S_PHONE_SETUP_HINT);
+		lay_ok(S_ACT_OPEN);
 	} else if (item == ITEM_PASSWORD) {
 		render_password(s);
 	} else if (item == ITEM_FIRMWARE) {

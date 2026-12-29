@@ -310,7 +310,7 @@ static const char *const table[S_COUNT] = {
 	[S_CYC_FLUSH_DESC]		= "Empties water for transport.",
 	[S_CYC_CUSTOM_DESC]		= "Set time and temperature.",
 	[S_CYC_EFFICIENT_DESC]		= "Fast, balanced everyday wash.",
-	[S_CYC_PRERINSE_DESC]		= "Rinses food before it dries.",
+	[S_CYC_PRERINSE_DESC]		= "rinses dishes before food dries in",
 	[S_CYC_DELICATE_DESC]		= "Gentle for glasses and plastics.",
 	[S_CYC_SANITIZE_DESC]		= "Thermal hygiene for dishes.",
 	[S_CYC_DRAIN_DESC]		= "Pumps out remaining water.",
@@ -367,6 +367,10 @@ static const char *const table[S_COUNT] = {
 	[S_ERR_TARIFF] = "No suitable tariff window",
 	[S_SET_ENERGY_OFFPEAK_PRICE] = "Off-peak energy price (€/kWh)",
 	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Off-peak price in euro per kWh during cheap hours with Two-tariff; 0 uses the peak price. Example: 0.2100",
+	[S_PHONE_SETUP] = "Phone setup",
+	[S_PHONE_SETUP_HINT] = "QR code to connect a phone or open the web UI",
+	[S_QR_JOIN] = "Scan to join %s",
+	[S_QR_WEB] = "Scan to open the web UI",
 };
 
 static const char *const *const tables[LANG_COUNT] = {

@@ -290,7 +290,7 @@ const char *const ui_table_es[S_COUNT] = {
 	[S_CYC_FLUSH_DESC] = "Vacía el agua para transporte.",
 	[S_CYC_CUSTOM_DESC] = "Ajusta tiempo y temperatura.",
 	[S_CYC_EFFICIENT_DESC] = "Rápido y equilibrado a diario.",
-	[S_CYC_PRERINSE_DESC] = "Enjuaga restos antes de secar.",
+	[S_CYC_PRERINSE_DESC] = "Enjuaga la vajilla antes de que la comida se seque.",
 	[S_CYC_DELICATE_DESC] = "Suave para cristales y plásticos.",
 	[S_CYC_SANITIZE_DESC] = "Higiene térmica para la vajilla.",
 	[S_CYC_DRAIN_DESC] = "Expulsa el agua restante.",
@@ -339,4 +339,8 @@ const char *const ui_table_es[S_COUNT] = {
 	[S_ERR_TARIFF] = "No hay franja tarifaria adecuada",
 	[S_SET_ENERGY_OFFPEAK_PRICE] = "Precio de energía valle (€/kWh)",
 	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Precio valle en euros por kWh durante horas baratas con Dos tarifas; 0 usa el precio punta. Ejemplo: 0,2100",
+	[S_PHONE_SETUP] = "Configurar teléfono",
+	[S_PHONE_SETUP_HINT] = "Código QR para conectar un teléfono o abrir la interfaz web",
+	[S_QR_JOIN] = "Escanee para unirse a %s",
+	[S_QR_WEB] = "Escanee para abrir la interfaz web",
 };

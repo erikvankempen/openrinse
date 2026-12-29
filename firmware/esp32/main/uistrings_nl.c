@@ -290,7 +290,7 @@ const char *const ui_table_nl[S_COUNT] = {
 	[S_CYC_FLUSH_DESC] = "Laat water af voor vervoer.",
 	[S_CYC_CUSTOM_DESC] = "Stel tijd en temperatuur in.",
 	[S_CYC_EFFICIENT_DESC] = "Snel en gebalanceerd dagelijks.",
-	[S_CYC_PRERINSE_DESC] = "Spoelt weg vóór het aandrogen.",
+	[S_CYC_PRERINSE_DESC] = "Spoelt de vaat voordat voedselresten aandrogen.",
 	[S_CYC_DELICATE_DESC] = "Zacht voor glas en plastic.",
 	[S_CYC_SANITIZE_DESC] = "Thermische hygiëne voor servies.",
 	[S_CYC_DRAIN_DESC] = "Pompt resterend water weg.",
@@ -339,4 +339,8 @@ const char *const ui_table_nl[S_COUNT] = {
 	[S_ERR_TARIFF] = "Geen geschikt tariefvenster",
 	[S_SET_ENERGY_OFFPEAK_PRICE] = "Dal-energieprijs (€/kWh)",
 	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Dalprijs in euro per kWh tijdens daluren bij Twee tarieven; 0 gebruikt de piekprijs. Voorbeeld: 0,2100",
+	[S_PHONE_SETUP] = "Telefoon instellen",
+	[S_PHONE_SETUP_HINT] = "QR-code om een telefoon te verbinden of de webinterface te openen",
+	[S_QR_JOIN] = "Scan om verbinding te maken met %s",
+	[S_QR_WEB] = "Scan om de webinterface te openen",
 };

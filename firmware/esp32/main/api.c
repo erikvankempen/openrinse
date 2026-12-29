@@ -12,6 +12,7 @@
 #include "commands.h"
 #include "monitor.h"
 #include "presets.h"
+#include "portal.h"
 #include "tariff_state.h"
 #include "debug.h"
 #include "cycles.h"
@@ -846,6 +847,8 @@ esp_err_t api_send_page(httpd_req_t *req, const char *gz, size_t len)
 
 static esp_err_t page_get(httpd_req_t *req)
 {
+	if (portal_redirect_ap(req))
+		return ESP_OK;
 	return api_send_page(req, page_start, page_end - page_start);
 }
 

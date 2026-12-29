@@ -290,7 +290,7 @@ const char *const ui_table_it[S_COUNT] = {
 	[S_CYC_FLUSH_DESC] = "Svuota l'acqua per il trasporto.",
 	[S_CYC_CUSTOM_DESC] = "Imposta tempo e temperatura.",
 	[S_CYC_EFFICIENT_DESC] = "Rapido, equilibrato, quotidiano.",
-	[S_CYC_PRERINSE_DESC] = "Risciacqua prima che secchi.",
+	[S_CYC_PRERINSE_DESC] = "Risciacqua i piatti prima che il cibo si secchi.",
 	[S_CYC_DELICATE_DESC] = "Delicato per vetri e plastiche.",
 	[S_CYC_SANITIZE_DESC] = "Igiene termica delle stoviglie.",
 	[S_CYC_DRAIN_DESC] = "Espelle l'acqua residua.",
@@ -339,4 +339,8 @@ const char *const ui_table_it[S_COUNT] = {
 	[S_ERR_TARIFF] = "Nessuna fascia tariffaria adatta",
 	[S_SET_ENERGY_OFFPEAK_PRICE] = "Prezzo energia fuori punta (€/kWh)",
 	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Prezzo fuori punta in euro per kWh nelle ore economiche con Due tariffe; 0 usa il prezzo di punta. Esempio: 0,2100",
+	[S_PHONE_SETUP] = "Configura telefono",
+	[S_PHONE_SETUP_HINT] = "Codice QR per collegare un telefono o aprire l'interfaccia web",
+	[S_QR_JOIN] = "Scansiona per unirti a %s",
+	[S_QR_WEB] = "Scansiona per aprire l'interfaccia web",
 };

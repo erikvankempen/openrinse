@@ -290,7 +290,7 @@ const char *const ui_table_fr[S_COUNT] = {
 	[S_CYC_FLUSH_DESC] = "Vide l'eau pour le transport.",
 	[S_CYC_CUSTOM_DESC] = "Régler durée et température.",
 	[S_CYC_EFFICIENT_DESC] = "Rapide, équilibré, quotidien.",
-	[S_CYC_PRERINSE_DESC] = "Rince avant que ça ne sèche.",
+	[S_CYC_PRERINSE_DESC] = "Rince la vaisselle avant que les aliments ne sèchent.",
 	[S_CYC_DELICATE_DESC] = "Doux pour verres et plastiques.",
 	[S_CYC_SANITIZE_DESC] = "Hygiène thermique de la vaisselle.",
 	[S_CYC_DRAIN_DESC] = "Évacue l'eau restante.",
@@ -339,4 +339,8 @@ const char *const ui_table_fr[S_COUNT] = {
 	[S_ERR_TARIFF] = "Aucune plage tarifaire adaptée",
 	[S_SET_ENERGY_OFFPEAK_PRICE] = "Prix de l'énergie en heures creuses (€/kWh)",
 	[S_SET_ENERGY_OFFPEAK_PRICE_HINT] = "Prix en heures creuses, en euros par kWh, utilisé avec Deux tarifs ; 0 reprend le prix plein. Exemple : 0,2100",
+	[S_PHONE_SETUP] = "Config téléphone",
+	[S_PHONE_SETUP_HINT] = "Code QR pour connecter un téléphone ou ouvrir l'interface web",
+	[S_QR_JOIN] = "Scannez pour rejoindre %s",
+	[S_QR_WEB] = "Scannez pour ouvrir l'interface web",
 };

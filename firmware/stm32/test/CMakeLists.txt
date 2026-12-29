@@ -20,6 +20,7 @@ add_executable(core_test
 	test_schedule.c
 	test_history.c
 	test_health.c
+	test_qr.c
 	test_presets.c
 	test_tariff.c
 	sim_hw.c
@@ -38,6 +39,8 @@ add_executable(core_test
 	${ESP}/schedule.c
 	${ESP}/history.c
 	${ESP}/health.c
+	${ESP}/qr.c
+	${ESP}/qrcodegen.c
 	${ESP}/presets.c
 	${ESP}/tariff.c
 )

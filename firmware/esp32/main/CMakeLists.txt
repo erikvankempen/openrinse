@@ -5,14 +5,14 @@ set(WEB_DIR ${CMAKE_CURRENT_LIST_DIR}/web)
 set(WEB_GZ_DIR ${CMAKE_BINARY_DIR}/web)
 set(WEB_PAGES index.html debug.html)
 
-set(srcs "main.c" "api.c" "app.c" "auth.c" "cart.c" "commands.c" "cycles.c" "debug.c" "dnd.c" "dns.c" "evlog.c" "history.c" "health.c" "hist_store.c" "monitor.c" "presets.c" "tariff.c" "tariff_state.c"
+set(srcs "main.c" "api.c" "app.c" "auth.c" "cart.c" "commands.c" "cycles.c" "debug.c" "dnd.c" "dns.c" "evlog.c" "history.c" "health.c" "qr.c" "qrcodegen.c" "hist_store.c" "monitor.c" "presets.c" "tariff.c" "tariff_state.c"
 	"link_master.c" "net.c" "portal.c" "pumps.c" "rtttl.c" "schedule.c" "settings.c" "status.c" "mqtt.c" "mqtt_ha.c" "confirm.c" "stm32.c"
 	"stm32_update.c" "uistrings.c" "uistrings_fr.c" "uistrings_de.c" "uistrings_nl.c" "uistrings_es.c" "uistrings_it.c" "ui.c" "ui/display.c" "ui/fonts/font_body.c" "ui/fonts/font_display.c"
 	"ui/fonts/font_headline.c" "ui/fonts/font_hero.c" "ui/fonts/font_hero_big.c" "ui/fonts/font_icon.c"
 	"ui/fonts/font_label.c" "ui/fonts/font_small.c" "ui/fonts/font_title.c" "ui/fonts/font_caption.c" "ui/fonts/font_pillicon.c"
 	"ui/cycle_icons.c" "ui/flags.c" "ui/input.c" "ui/layout.c" "ui/lights.c" "ui/scr_cassette.c" "ui/scr_confirm.c" "ui/scr_custom.c"
 	"ui/scr_delay.c" "ui/scr_empty.c" "ui/scr_end.c" "ui/scr_fault.c" "ui/scr_idle.c" "ui/scr_link.c" "ui/scr_paused.c" "ui/scr_pump.c"
-	"ui/scr_running.c" "ui/scr_settings.c" "ui/scr_splash.c" "ui/scr_update.c" "ui/scr_wait.c" "ui/sound.c" "ui/splash.c" "ui/wave.c" "update.c" "wallclock.c" "web.c" "wifi.c")
+	"ui/scr_running.c" "ui/scr_qr.c" "ui/scr_settings.c" "ui/scr_splash.c" "ui/scr_update.c" "ui/scr_wait.c" "ui/sound.c" "ui/splash.c" "ui/wave.c" "update.c" "wallclock.c" "web.c" "wifi.c")
 
 list(TRANSFORM WEB_PAGES APPEND .gz OUTPUT_VARIABLE web_gz)
 list(TRANSFORM web_gz PREPEND ${WEB_GZ_DIR}/)

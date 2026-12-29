@@ -13,6 +13,7 @@
 #include "auth.h"
 #include "board.h"
 #include "commands.h"
+#include "portal.h"
 #include "update.h"
 #include "web.h"
 
@@ -166,6 +167,8 @@ static esp_err_t dispatch(httpd_req_t *req)
 	httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
 	httpd_resp_set_hdr(req, "Content-Security-Policy", "frame-ancestors 'none'");
 	httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+	if (!strcmp(req->uri, "/") && portal_redirect_ap(req))
+		return ESP_OK;
 	if ((r->flags & WEB_AUTH) && !web_authorised(req)) {
 		httpd_resp_set_status(req, "401 Unauthorized");
 		httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"OpenRobert\"");
