@@ -27,6 +27,12 @@ Thank you to Matthias Hermeling for creating openrinse.
 - **Maintenance submenu** — Maintenance, Flush and Drain moved to Settings → Maintenance; Daily, Glass and Fruit are hidden by default and can be enabled under Cycles.
 - **Ignore cassette** — setting for using detergent blocks in the tub with the (empty) cassette still fitted; skips cassette dosing/read prompts and hides the cassette counter and menu entry.
 - **Fill the tank** — main-menu action for a fixed water supply to fill the tank until the float reads full, without starting a cycle.
+- **Cycle history and totals** — history ring of the last 1,024 cycles with water, energy and cost totals on the device and in the web UI.
+- **Maintenance and health tracking** — filter/heating-pad maintenance counter with due warnings, plus rolling health trends and predictive heater/fill/fault warnings.
+- **Custom presets** — up to six saved custom cycle presets on the device and in the web UI.
+- **Flexible pricing and tariff scheduling** — four-decimal € prices, separate peak and off-peak €/kWh prices with an easy-to-edit two-tariff weekly schedule (drag to paint hours, day toggles, Dutch preset), optional day-ahead prices over MQTT, and cheapest-start scheduling.
+- **Phone setup QR onboarding** — Settings → Phone setup shows a QR code to join the open setup AP on first install (captive portal opens `/setup`) and a LAN-IP QR code to open the web UI once connected to home Wi-Fi.
+- **Illustrated setup guide** — full hardware, installer and onboarding walkthrough in `GUIDE.md`.
 
 ## Device interface
 
