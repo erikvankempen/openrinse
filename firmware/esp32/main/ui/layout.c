@@ -1326,7 +1326,7 @@ void cycle_estimate(const struct cycle_sel *sel)
 	}
 	if (cost) {
 		f.cons_icon[2] = ICON_MONEY;
-		snprintf(f.cons_text[2], sizeof(f.cons_text[2]), "€%u.%02u", cents / 100u, cents % 100u);
+		snprintf(f.cons_text[2], sizeof(f.cons_text[2]), "€%u.%02u", (unsigned)(cents / 100u), (unsigned)(cents % 100u));
 	}
 	f.has_cons = f.cons_text[0][0] || f.cons_text[1][0] || f.cons_text[2][0];
 }
