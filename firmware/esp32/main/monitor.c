@@ -102,10 +102,7 @@ static void finish_cycle(const struct linkm_snapshot *s)
 		lock_give();
 		return;
 	}
-	if (cyc.from_cmd)
-		sel = cyc.sel;
-	else
-		memset(&sel, 0, sizeof(sel));
+	sel = cyc.sel;
 	if (cyc.heater_on)
 		close_heat_segment(s->st.temp_dc);
 	if (s->end_reason == LINK_END_START_FAILED || sel.id >= CYC_COUNT) {
