@@ -1289,11 +1289,12 @@ void cycle_chips(const struct cycle_sel *sel, time_t start)
 }
 
 // Under the chips: estimated fill water, energy and cost of the cycle, each toggled in the web settings.
-// Cost only appears when an energy or detergent unit price is set (euro cents), and the show_cost toggle is on.
+// Cost only appears when an energy or detergent unit price is set (0.0001 euro units), and show_cost is on.
 void cycle_estimate(const struct cycle_sel *sel)
 {
 	uint16_t ml = cycle_water_ml(sel), wh = cycle_energy_wh(sel);
-	unsigned tenths, cents = 0;
+	unsigned tenths;
+	uint32_t cents = 0;
 	bool water = ml && settings_get(SET_SHOW_WATER);
 	bool energy = wh && settings_get(SET_SHOW_ENERGY);
 	bool cost = false;
@@ -1305,12 +1306,10 @@ void cycle_estimate(const struct cycle_sel *sel)
 		f.cons_text[i][0] = 0;
 	}
 	if (wh && settings_get(SET_SHOW_COST)) {
-		unsigned eprice = settings_get(SET_ENERGY_PRICE), dprice = settings_get(SET_DETERGENT_PRICE);
+		uint32_t eprice = settings_get(SET_ENERGY_PRICE), dprice = settings_get(SET_DETERGENT_PRICE);
+
 		if (eprice || dprice) {
-			const struct cycle_def *d = cycle_get(sel->id);
-			cents = (wh * eprice + 500u) / 1000u;
-			if (dprice && d)
-				cents += dprice * d->doses;
+			cents = cycle_cost_cents(sel, eprice, dprice);
 			cost = true;
 		}
 	}

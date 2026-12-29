@@ -15,22 +15,23 @@
 #define N(a)			(sizeof(a) / sizeof((a)[0]))
 
 // Durations: STM32 built-in recipes, T + 1 s per phase, FILL T + 5 s. Water: fill pump time at 38.4 mL/s.
-// Energy [Wh]: estimated from the model below, calibrated on the measured 40 min / 70 °C Custom run of
-// 27 Dec 2026 (318 Wh). Heated phases rounded to 10 Wh; Fruit/Flush run pumps only.
+// Energy [Wh]: estimated from the model below, refitted on the measured Efficient run of 29 Dec 2026
+// (356 Wh) and the measured Custom run of 27 Dec 2026 (318 Wh). Heated phases rounded to 10 Wh; Fruit/Flush
+// run pumps only.
 static const struct cycle_def cycles[CYC_COUNT] = {
-	[CYC_DAILY]	  = { "Daily",		"daily",	LINK_RCP_DAILY,	3704, 70, true, true, false, 1, 3800, 330 },
+	[CYC_DAILY]	  = { "Daily",		"daily",	LINK_RCP_DAILY,	3704, 70, true, true, false, 1, 3800, 450 },
 	[CYC_EXPRESS]	  = { "Express",		"express",	LINK_RCP_EXPRESS,	1320, 70, true, true, false, 1, 3000, 280 },
-	[CYC_GLASS]	  = { "Glass",		"glass",	LINK_RCP_GLASS,		 993, 70, true, true, false, 1, 1900, 230 },
-	[CYC_ECO]	  = { "Eco",		"eco",		LINK_RCP_ECO,		11374, 70, true, true, false, 1, 3800, 320 },
-	[CYC_INTENSIVE]	  = { "Intensive",	"intensive",	LINK_RCP_INTENSIVE,	6044, 70, true, true, false, 1, 3800, 460 },
-	[CYC_FRUIT]	  = { "Fruit",		"fruit",	LINK_RCP_FRUIT,		 891, 0, false, false, false, 0, 3500, 7 },
-	[CYC_MAINTENANCE] = { "Maintenance",	"maintenance",	LINK_RCP_MAINTENANCE,	3674, 72, true, false, true, 30, 4100, 520 },
+	[CYC_GLASS]	  = { "Glass",		"glass",	LINK_RCP_GLASS,		 993, 70, true, true, false, 1, 1900, 220 },
+	[CYC_ECO]	  = { "Eco",		"eco",		LINK_RCP_ECO,		11374, 70, true, true, false, 1, 3800, 450 },
+	[CYC_INTENSIVE]	  = { "Intensive",	"intensive",	LINK_RCP_INTENSIVE,	6044, 70, true, true, false, 1, 3800, 720 },
+	[CYC_FRUIT]	  = { "Fruit",		"fruit",	LINK_RCP_FRUIT,		 891, 0, false, false, false, 0, 3500, 6 },
+	[CYC_MAINTENANCE] = { "Maintenance",	"maintenance",	LINK_RCP_MAINTENANCE,	3674, 72, true, false, true, 30, 4100, 690 },
 	[CYC_FLUSH]	  = { "Flush",		"flush",	LINK_RCP_FLUSH,		 212, 0, false, false, false, 0, 4100, 1 },
 	[CYC_CUSTOM]	  = { "Custom",		"custom",	LINK_RCP_UPLOADED,	   0, 0, true, true, false, 1, 0, 0 },
-	[CYC_EFFICIENT]	  = { "Efficient",	"efficient",	LINK_RCP_EFFICIENT,	2400, 65, true, true, false, 1, 3000, 270 },
+	[CYC_EFFICIENT]	  = { "Efficient",	"efficient",	LINK_RCP_EFFICIENT,	2400, 65, true, true, false, 1, 3000, 350 },
 	[CYC_PRE_RINSE]	  = { "Pre-Rinse",	"prerinse",	LINK_RCP_PRE_RINSE,	 248, 0, false, false, false, 0, 800, 1 },
-	[CYC_DELICATE]	  = { "Delicate",	"delicate",	LINK_RCP_DELICATE,	1529, 45, true, true, false, 1, 2800, 190 },
-	[CYC_SANITIZE]	  = { "Sanitize",	"sanitize",	LINK_RCP_SANITIZE,	2700, 72, true, true, false, 1, 3000, 360 },
+	[CYC_DELICATE]	  = { "Delicate",	"delicate",	LINK_RCP_DELICATE,	1529, 45, true, true, false, 1, 2800, 220 },
+	[CYC_SANITIZE]	  = { "Sanitize",	"sanitize",	LINK_RCP_SANITIZE,	2700, 72, true, true, false, 1, 3000, 440 },
 };
 
 // Stock 4.0.6 custom time presets with the drain times of stock 10.2.2, rinse aid consistently moved to last bath; baths with fill
@@ -247,19 +248,21 @@ uint16_t cycle_water_ml(const struct cycle_sel *s)
 	return (uint16_t)(((fill_s * FILL_ML_PER_S_X10 + 500u) / 1000u) * 100u);
 }
 
-// Energy model, calibrated on the measured Custom 40 min / 70 °C run (318 Wh, 27 Dec 2026):
-// heater 1.05 kW, effective bath heat capacity 3.5 Wh/K, standing loss 2.3 W/K above 25 °C,
-// dry phase 3.8 Wh/K + 7.0 W/K, 15 °C inlet water, 1.2 L residual hot water mixes into the
-// next fill, and ~10 W pumps/electronics in the non-heating phases.
-#define EST_HEATER_W		1050.0
-#define EST_BATH_WH_PER_K	3.5
-#define EST_BATH_LOSS_W_K	2.3
+// Energy model, refitted on the measured Efficient run of 29 Dec 2026 (356 Wh): heater 1.0 kW at the
+// socket, effective bath heat capacity 5.4 Wh/K, standing loss 6.0 W/K above 25 °C, dry 3.8 Wh/K + 7.0 W/K,
+// 20 °C fill water, 1.2 L residual water mixes into the next fill, 10 W non-heating electronics, 35 W
+// circulation pump during BATH and 20 W average while BATH_PULSED.
+#define EST_HEATER_W		1000.0
+#define EST_BATH_WH_PER_K	5.4
+#define EST_BATH_LOSS_W_K	6.0
 #define EST_DRY_WH_PER_K	3.8
 #define EST_DRY_LOSS_W_K	7.0
-#define EST_INLET_C		15.0
-#define EST_FIRST_C		12.0
+#define EST_INLET_C		20.0
+#define EST_FIRST_C		20.0
 #define EST_RESIDUAL_L		1.2
 #define EST_IDLE_W		10.0
+#define EST_PUMP_W		35.0
+#define EST_PULSE_W		20.0
 
 static uint16_t estimate_energy_wh(const struct link_phase *ph, uint8_t n)
 {
@@ -310,6 +313,7 @@ static uint16_t estimate_energy_wh(const struct link_phase *ph, uint8_t n)
 									* (t - th) / 3600.0;
 			prev_c = sp;
 		}
+		wh += ((ph[i].type & LINK_PH_TYPE_MASK) == LINK_PH_BATH ? EST_PUMP_W : EST_PULSE_W) * t / 3600.0;
 		fill_s = 0.0;
 	}
 	return (uint16_t)(wh + 0.5);
@@ -325,4 +329,19 @@ uint16_t cycle_energy_wh(const struct cycle_sel *s)
 	if (s->id >= CYC_COUNT)
 		return 0;
 	return cycles[s->id].energy_wh;
+}
+
+// Cost in units of 0.0001 euro: energy [Wh] * price [e4/kWh] / 1000 + detergent doses * price [e4]
+uint32_t cycle_cost_e4(const struct cycle_sel *s, uint32_t energy_price_e4, uint32_t detergent_price_e4)
+{
+	uint64_t e = (uint64_t)cycle_energy_wh(s) * energy_price_e4 / 1000u;
+	const struct cycle_def *d = cycle_get(s->id);
+
+	e += (uint64_t)detergent_price_e4 * (d ? d->doses : 0);
+	return (uint32_t)e;
+}
+
+uint32_t cycle_cost_cents(const struct cycle_sel *s, uint32_t energy_price_e4, uint32_t detergent_price_e4)
+{
+	return (cycle_cost_e4(s, energy_price_e4, detergent_price_e4) + 50u) / 100u;
 }
