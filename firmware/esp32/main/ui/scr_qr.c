@@ -28,7 +28,7 @@ static void key(uint8_t k, const struct app_state *s)
 static void render(const struct app_state *s)
 {
 	bool setup = s->portal || s->wifi_state != WIFI_CONNECTED;
-	char payload[96], title[96], detail[64];
+	char payload[96], title[96], detail[96];
 
 	if (setup) {
 		if (s->portal)
