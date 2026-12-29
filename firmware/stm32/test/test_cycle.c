@@ -1009,36 +1009,36 @@ TEST(cycle_estimates)
 	CHECK_EQ(cycle_water_ml(&sel), 3800);
 	sel.minutes = 99;
 	CHECK_EQ(cycle_water_ml(&sel), 0);
-	// energy estimates: calibrated on the measured Custom 40 min / 70 C run (318 Wh)
+	// energy estimates: refitted on measured Efficient 29 Dec 2026 (356 Wh) and Custom 40/70 (318 Wh)
 	sel.id = CYC_DAILY;
-	CHECK_EQ(cycle_energy_wh(&sel), 330);
+	CHECK_EQ(cycle_energy_wh(&sel), 450);
 	sel.id = CYC_EXPRESS;
 	CHECK_EQ(cycle_energy_wh(&sel), 280);
 	sel.id = CYC_GLASS;
-	CHECK_EQ(cycle_energy_wh(&sel), 230);
+	CHECK_EQ(cycle_energy_wh(&sel), 220);
 	sel.id = CYC_ECO;
-	CHECK_EQ(cycle_energy_wh(&sel), 320);
+	CHECK_EQ(cycle_energy_wh(&sel), 450);
 	sel.id = CYC_INTENSIVE;
-	CHECK_EQ(cycle_energy_wh(&sel), 460);
+	CHECK_EQ(cycle_energy_wh(&sel), 720);
 	sel.id = CYC_FRUIT;
-	CHECK_EQ(cycle_energy_wh(&sel), 7);
+	CHECK_EQ(cycle_energy_wh(&sel), 6);
 	sel.id = CYC_MAINTENANCE;
-	CHECK_EQ(cycle_energy_wh(&sel), 520);
+	CHECK_EQ(cycle_energy_wh(&sel), 690);
 	sel.id = CYC_FLUSH;
 	CHECK_EQ(cycle_energy_wh(&sel), 1);
 	sel.id = CYC_EFFICIENT;
-	CHECK_EQ(cycle_energy_wh(&sel), 270);
+	CHECK_EQ(cycle_energy_wh(&sel), 350);
 	sel.id = CYC_PRE_RINSE;
 	CHECK_EQ(cycle_energy_wh(&sel), 1);
 	sel.id = CYC_DELICATE;
-	CHECK_EQ(cycle_energy_wh(&sel), 190);
+	CHECK_EQ(cycle_energy_wh(&sel), 220);
 	sel.id = CYC_SANITIZE;
-	CHECK_EQ(cycle_energy_wh(&sel), 360);
-	// custom: estimated from its preset phases (measured 40 min / 70 C run = 318 Wh)
+	CHECK_EQ(cycle_energy_wh(&sel), 440);
+	// custom: estimated from its preset phases (model values)
 	sel = (struct cycle_sel){ .id = CYC_CUSTOM, .minutes = 40, .temp_c = 70 };
-	CHECK_EQ(cycle_energy_wh(&sel), 314);
+	CHECK_EQ(cycle_energy_wh(&sel), 383);
 	sel = (struct cycle_sel){ .id = CYC_CUSTOM, .minutes = 20, .temp_c = 50 };
-	CHECK_EQ(cycle_energy_wh(&sel), 252);
+	CHECK_EQ(cycle_energy_wh(&sel), 286);
 	sel.minutes = 99;
 	CHECK_EQ(cycle_energy_wh(&sel), 0);
 }

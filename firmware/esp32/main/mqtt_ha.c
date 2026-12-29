@@ -10,6 +10,7 @@
 // Templates render "None" for missing values: Home Assistant shows those as unknown. Booleans render as
 // "True"/"False".
 #define STATE(tpl)	"\"stat_t\":\"~/state\",\"val_tpl\":\"" tpl "\""
+#define STATSD(tpl)	"\"stat_t\":\"~/stats\",\"val_tpl\":\"" tpl "\""
 #define ATTR(tpl)	",\"json_attr_t\":\"~/state\",\"json_attr_tpl\":\"{{ {" tpl "}|tojson }}\""
 #define CMD(name)	"\"cmd_t\":\"~/cmd/" name "\""
 #define BOOL		",\"pl_on\":\"True\",\"pl_off\":\"False\""
@@ -95,6 +96,28 @@ static const struct entity entities[] = {
 	{ "update", "firmware", "Firmware", NULL, OPT_NONE,
 	  "\"stat_t\":\"~/" MQTT_UPDATE_STATE "\"," CMD("update_install") ",\"pl_inst\":\"install\""
 	  CLASS("firmware") ",\"tit\":\"openrinse\"" },
+	{ "sensor", "cycles_total", "Total cycles", NULL, OPT_NONE,
+	  STATSD("{{value_json.totals.cycles}}") ",\"stat_cla\":\"total_increasing\"" ICON("counter") },
+	{ "sensor", "water_total", "Total water", NULL, OPT_NONE,
+	  STATSD("{{(value_json.totals.water_ml|default(0))/1000}}") ",\"unit_of_meas\":\"L\",\"dev_cla\":\"water\",\"stat_cla\":\"total_increasing\"" ICON("water") },
+	{ "sensor", "energy_total", "Total energy", NULL, OPT_NONE,
+	  STATSD("{{(value_json.totals.energy_wh|default(0))/1000}}") ",\"unit_of_meas\":\"kWh\",\"dev_cla\":\"energy\",\"stat_cla\":\"total_increasing\"" ICON("flash") },
+	{ "sensor", "cost_total", "Total cost", NULL, OPT_NONE,
+	  STATSD("{{(value_json.totals.cost_e4|default(0))/10000}}") ",\"unit_of_meas\":\"EUR\",\"dev_cla\":\"monetary\",\"stat_cla\":\"total_increasing\"" ICON("currency-eur") },
+	{ "sensor", "maintenance_cycles", "Cycles since cleaning", NULL, OPT_NONE,
+	  STATSD("{{value_json.maintenance.cycles}}") ATTR("'interval':value_json.maintenance.interval|default(None),'last_reset':value_json.maintenance.last_reset_unix|default(None)") ICON("broom") },
+	{ "binary_sensor", "maintenance_due", "Maintenance due", NULL, OPT_NONE,
+	  STATSD("{{value_json.maintenance.due}}") BOOL ICON("broom") },
+	{ "binary_sensor", "health_warning", "Health warning", NULL, OPT_NONE,
+	  STATSD("{{value_json.health.warning}}") BOOL ATTR("'issues':value_json.health.issues|default(None)") ICON("stethoscope") },
+	{ "sensor", "heating_rate", "Heating rate", NULL, OPT_NONE,
+	  STATSD("{{value_json.health.heat_rate_c if value_json.health.heat_rate_c is defined else None}}")
+	  ",\"unit_of_meas\":\"K/min\",\"stat_cla\":\"measurement\"" DIAG ICON("thermometer") },
+	{ "sensor", "fill_time", "Fill time", NULL, OPT_NONE,
+	  STATSD("{{value_json.health.prefill_s if value_json.health.prefill_s is defined else None}}")
+	  ",\"unit_of_meas\":\"s\",\"stat_cla\":\"measurement\"" DIAG ICON("water") },
+	{ "button", "maintenance_reset", "Reset maintenance", NULL, OPT_NONE,
+	  CMD("maintenance_reset") ICON("broom") },
 };
 
 #define ENTITY_COUNT	(sizeof(entities) / sizeof(entities[0]))

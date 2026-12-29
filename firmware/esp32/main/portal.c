@@ -278,14 +278,28 @@ static esp_err_t setup_post(httpd_req_t *req)
 
 // ---- captive detection ----
 
+static void send_setup_redirect(httpd_req_t *req)
+{
+	httpd_resp_set_status(req, "302 Found");
+	httpd_resp_set_hdr(req, "Location", WIFI_SETUP_URL);
+	httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+	httpd_resp_send(req, NULL, 0);
+}
+
+bool portal_redirect_ap(httpd_req_t *req)
+{
+	if (!from_ap(req))
+		return false;
+	send_setup_redirect(req);
+	return true;
+}
+
 static esp_err_t redirect_or_404(httpd_req_t *req)
 {
 	if (!from_ap(req))
 		return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, NULL);
-	httpd_resp_set_status(req, "302 Found");
-	httpd_resp_set_hdr(req, "Location", WIFI_SETUP_URL);
-	httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-	return httpd_resp_send(req, NULL, 0);
+	send_setup_redirect(req);
+	return ESP_OK;
 }
 
 static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t code)

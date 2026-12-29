@@ -19,6 +19,7 @@
 #include "rtttl.h"
 #include "mqtt_ha.h"
 #include "settings.h"
+#include "tariff.h"
 #include "update.h"
 #include "wallclock.h"
 #include "wifi.h"
@@ -28,7 +29,7 @@ static const char *TAG = "settings";
 #define NVS_NS			"openrinse"
 #define UPDATE_REPO_DEFAULT	"erikvankempen/openrobert"
 #define UPDATE_REPO_LEGACY	"openrinse/openrinse"
-#define STR_POOL	1728	// sum of string max + 1
+#define STR_POOL	2048	// sum of string max + 1
 #define HIDDEN_MAX		((1u << CYC_COUNT) - 2)	// all cycles hidden is the only value above
 #define RESERVOIR_CYCLES_MAX	999 // good for over 4 liters of detergent at standard dose, should be fine
 #define RECENT_DEFAULT		(CYC_DAILY | CUSTOM_DEFAULT_MIN << 8 | CUSTOM_DEFAULT_TEMP << 16)
@@ -151,16 +152,23 @@ static const struct setting_def defs[SET_COUNT] = {
 		.group = S_GRP_CONSUMPTION,
 	},
 	[SET_ENERGY_PRICE] = {
-		.name = "energy_price", .nvs_key = "energy_price", .type = SETTING_UINT,
+		.name = "energy_price", .nvs_key = "energy_pr4", .type = SETTING_UINT,
 		.access = SETTING_REMOTE, .log_id = EVLOG_SET_ENERGY_PRICE,
-		.def = 0, .max = 1000,
+		.def = 0, .max = 100000,
 		.label = S_SET_ENERGY_PRICE, .hint = S_SET_ENERGY_PRICE_HINT,
 		.group = S_GRP_CONSUMPTION,
 	},
+	[SET_ENERGY_OFFPEAK_PRICE] = {
+		.name = "energy_offpeak_price", .nvs_key = "energy_off_pr4", .type = SETTING_UINT,
+		.access = SETTING_REMOTE, .log_id = EVLOG_SET_ENERGY_OFFPEAK_PRICE,
+		.def = 0, .max = 100000,
+		.label = S_SET_ENERGY_OFFPEAK_PRICE, .hint = S_SET_ENERGY_OFFPEAK_PRICE_HINT,
+		.group = S_GRP_CONSUMPTION,
+	},
 	[SET_DETERGENT_PRICE] = {
-		.name = "detergent_price", .nvs_key = "det_price", .type = SETTING_UINT,
+		.name = "detergent_price", .nvs_key = "det_pr4", .type = SETTING_UINT,
 		.access = SETTING_REMOTE, .log_id = EVLOG_SET_DETERGENT_PRICE,
-		.def = 0, .max = 1000,
+		.def = 0, .max = 100000,
 		.label = S_SET_DETERGENT_PRICE, .hint = S_SET_DETERGENT_PRICE_HINT,
 		.group = S_GRP_CONSUMPTION,
 	},
@@ -329,6 +337,34 @@ static const struct setting_def defs[SET_COUNT] = {
 		.access = SETTING_INTERNAL, .log_id = EVLOG_SET_SCHEDULE_START,
 		.def = 0, .max = 0xffffffff,
 	},
+	[SET_MAINT_INTERVAL] = {
+		.name = "maintenance_interval", .nvs_key = "maint_int", .type = SETTING_UINT,
+		.access = SETTING_REMOTE, .log_id = EVLOG_SET_MAINT_INTERVAL,
+		.def = 20, .max = 250,
+		.label = S_SET_MAINT_INTERVAL, .hint = S_SET_MAINT_INTERVAL_HINT,
+		.group = S_GRP_MAINTENANCE,
+	},
+	[SET_TARIFF_SOURCE] = {
+		.name = "tariff_source", .nvs_key = "tariff_src", .type = SETTING_ENUM,
+		.access = SETTING_REMOTE, .log_id = EVLOG_SET_TARIFF_SOURCE,
+		.def = 0, .max = 2, .names = { "off", "two_tariff", "day_ahead" },
+		.labels = { S_TARIFF_OFF, S_TARIFF_TWO, S_TARIFF_MQTT },
+		.label = S_SET_TARIFF_SOURCE, .hint = S_SET_TARIFF_SOURCE_HINT,
+		.group = S_GRP_TARIFF,
+	},
+	[SET_TARIFF_CHEAP_HOURS] = {
+		.name = "tariff_cheap_hours", .nvs_key = "tariff_mask", .type = SETTING_STRING,
+		.access = SETTING_REMOTE, .log_id = EVLOG_SET_TARIFF_CHEAP_HOURS,
+		.min = TARIFF_MASK_HEX, .max = TARIFF_MASK_HEX,
+		.def_str = "000000000000000000000000000000000000000000",
+		.label = S_SET_TARIFF_CHEAP, .hint = S_SET_TARIFF_CHEAP_HINT,
+		.group = S_GRP_TARIFF,
+	},
+	[SET_CUSTOM_PRESETS] = {
+		.name = "custom_presets", .nvs_key = "presets", .type = SETTING_STRING,
+		.access = SETTING_INTERNAL, .log_id = EVLOG_SET_CUSTOM_PRESETS,
+		.min = 0, .max = 191, .def_str = "",
+	},
 };
 
 _Static_assert(SET_COUNT <= 64, "dirty mask");
@@ -398,6 +434,8 @@ static bool str_valid(enum setting_id id, const char *s)
 		return update_url_valid(s);
 	case SET_LED_COLOUR:
 		return colour_parse(s, NULL);
+	case SET_TARIFF_CHEAP_HOURS:
+		return tariff_mask_valid(s);
 	case SET_START_MELODY:
 	case SET_FILL_MELODY:
 	case SET_FINISH_MELODY:
@@ -554,8 +592,38 @@ void settings_init(void)
 		}
 		load(h, open, id);
 	}
-	if (open)
+	if (open) {
+		nvs_handle_t hw;
+
 		nvs_close(h);
+		// Price settings moved from whole cents to 0.0001 EUR units: migrate the old keys once.
+		if (nvs_open(NVS_NS, NVS_READWRITE, &hw) == ESP_OK) {
+			const struct { const char *old_key; enum setting_id id; } mig[] = {
+				{ "energy_price", SET_ENERGY_PRICE }, { "det_price", SET_DETERGENT_PRICE },
+			};
+			uint32_t v;
+			bool saved = false;
+
+			for (size_t i = 0; i < sizeof(mig) / sizeof(mig[0]); i++) {
+				uint32_t cur;
+
+				if (nvs_get_u32(hw, defs[mig[i].id].nvs_key, &cur) == ESP_OK)
+					continue;
+				if (nvs_get_u32(hw, mig[i].old_key, &v) == ESP_OK) {
+					uint64_t e4 = (uint64_t)v * 100u;
+
+					if (e4 > defs[mig[i].id].max)
+						e4 = defs[mig[i].id].max;
+					num[mig[i].id] = (uint32_t)e4;
+					if (nvs_set_u32(hw, defs[mig[i].id].nvs_key, (uint32_t)e4) == ESP_OK)
+						saved = true;
+				}
+			}
+			if (saved)
+				nvs_commit(hw);
+			nvs_close(hw);
+		}
+	}
 	r = recent_unpack(num[SET_RECENT_CYCLE]);
 	num[SET_RECENT_CYCLE] = recent_pack(&r);
 	xTaskCreatePinnedToCore(settings_task, "settings", 3072, NULL, PRIO_SETTINGS, &task, CORE_NET);

@@ -17,9 +17,10 @@
 | esptool-js | 0.7.1 | `installer` | Apache-2.0 | npm package bundle `bundle.js` copied to `installer/vendor/esptool-js` with `LICENSE` |
 | pako (bundled in esptool-js `bundle.js`) | 2.1.0 | `installer` | MIT AND Zlib | Part of the esptool-js bundle |
 | atob-lite (bundled in esptool-js `bundle.js`) | 2.0.0 | `installer` | MIT | Part of the esptool-js bundle (wrapper around the browser `atob`) |
+| QR Code generator library (Nayuki `qrcodegen`) | vendored C source | `firmware/esp32` | MIT | Source copied to `firmware/esp32/main/qrcodegen.{c,h}` with MIT notice |
 
 Licence texts: `LICENSES/` (Apache-2.0, OFL-1.1, Bitstream Vera, CC BY 4.0, MIT of LVGL, cJSON, pako and
-atob-lite, Zlib); CMSIS licence files in `firmware/stm32/third_party`; esptool-js `LICENSE` in
+atob-lite, Zlib, qrcodegen); CMSIS licence files in `firmware/stm32/third_party`; esptool-js `LICENSE` in
 `installer/vendor/esptool-js`. The installer MD5 (`installer/js/md5.js`) is project code.
 
 Host tools: Python standard library; `firmware/esp32/tools/fonts.sh` and `firmware/stubby/main/fonts.py` use

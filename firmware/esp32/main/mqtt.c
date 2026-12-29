@@ -19,6 +19,8 @@
 #include "mqtt.h"
 #include "mqtt_ha.h"
 #include "schedule.h"
+#include "monitor.h"
+#include "tariff_state.h"
 #include "settings.h"
 #include "wallclock.h"
 #include "status.h"
@@ -28,7 +30,7 @@
 
 static const char *TAG = "mqtt";
 
-#define TASK_STACK		4096
+#define TASK_STACK		6144
 #define CLIENT_STACK		3072
 #define TICK_MS			200
 #define STATE_GAP_MS		1000
@@ -40,7 +42,7 @@ static const char *TAG = "mqtt";
 
 struct rx_msg {
 	char topic[RX_TOPIC_MAX];
-	char data[SETTING_STR_MAX + 1];
+	char data[MQTT_PAYLOAD_MAX];
 };
 
 // Values at the resolution shown in Home Assistant; a difference triggers a state publish
@@ -126,9 +128,13 @@ static void receive(const esp_mqtt_event_t *e)
 	struct rx_msg msg;
 
 	LOCKED(received++);
-	if (e->retain || e->current_data_offset || e->data_len != e->total_data_len ||
-	    e->topic_len >= (int)sizeof(msg.topic) || e->data_len >= (int)sizeof(msg.data))
-		return;
+	{
+		bool prices = e->topic_len >= 10 && !memcmp(e->topic + e->topic_len - 10, "cmd/prices", 10);
+
+		if ((e->retain && !prices) || e->current_data_offset || e->data_len != e->total_data_len ||
+		    e->topic_len >= (int)sizeof(msg.topic) || e->data_len >= (int)sizeof(msg.data))
+			return;
+	}
 	memcpy(msg.topic, e->topic, e->topic_len);
 	msg.topic[e->topic_len] = 0;
 	memcpy(msg.data, e->data, e->data_len);
@@ -325,6 +331,60 @@ static void publish_state(const struct app_state *a)
 	cJSON_Delete(j);
 }
 
+static uint32_t stats_seen;
+static bool stats_due;
+
+static void publish_stats(void)
+{
+	struct hist_stats st;
+	struct health_result hr;
+	uint16_t interval;
+	bool due;
+	cJSON *j = cJSON_CreateObject(), *m, *h, *tot, *last = NULL;
+	struct hist_rec rec;
+
+	monitor_snapshot(&st, &hr, &interval, &due);
+	tot = cJSON_AddObjectToObject(j, "totals");
+	cJSON_AddNumberToObject(tot, "cycles", st.cycles);
+	cJSON_AddNumberToObject(tot, "water_ml", st.water_ml);
+	cJSON_AddNumberToObject(tot, "energy_wh", st.energy_wh);
+	cJSON_AddNumberToObject(tot, "cost_e4", st.cost_e4);
+	m = cJSON_AddObjectToObject(j, "maintenance");
+	cJSON_AddNumberToObject(m, "cycles", st.maint_count);
+	cJSON_AddNumberToObject(m, "interval", interval);
+	cJSON_AddBoolToObject(m, "due", due);
+	cJSON_AddNumberToObject(m, "last_reset_unix", st.maint_reset_unix);
+	h = cJSON_AddObjectToObject(j, "health");
+	cJSON_AddBoolToObject(h, "warning", hr.warn != 0);
+	cJSON_AddNumberToObject(h, "issues", hr.warn);
+	if (hr.heat_rate_c != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(h, "heat_rate_c", hr.heat_rate_c);
+	if (hr.heat_baseline_c != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(h, "baseline_heat_rate_c", hr.heat_baseline_c);
+	if (hr.prefill_s != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(h, "prefill_s", hr.prefill_s);
+	if (hr.prefill_baseline_c != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(h, "baseline_prefill_s", hr.prefill_baseline_c);
+	if (monitor_latest(&rec, 1)) {
+		const struct cycle_def *d = rec.cycle_id < CYC_COUNT ? cycle_get(rec.cycle_id) : NULL;
+
+		last = cJSON_AddObjectToObject(j, "last");
+		if (d)
+			cJSON_AddStringToObject(last, "cycle", d->key);
+		cJSON_AddNumberToObject(last, "start_unix", rec.start_unix);
+		cJSON_AddNumberToObject(last, "duration_s", rec.duration_s);
+		cJSON_AddNumberToObject(last, "energy_wh", rec.energy_wh);
+		cJSON_AddNumberToObject(last, "water_ml", rec.water_ml);
+		cJSON_AddNumberToObject(last, "cost_e4", rec.cost_e4);
+	}
+	if (cJSON_PrintPreallocated(j, payload, sizeof(payload), false) &&
+	    publish(own_topic("stats"), payload, true))
+		stats_seen = monitor_seq();
+	else
+		ESP_LOGE(TAG, "stats does not fit");
+	cJSON_Delete(j);
+}
+
 // Home Assistant update entity: JSON state
 static void publish_update(const struct update_summary *u)
 {
@@ -418,6 +478,7 @@ static void announce(void)
 		publish_config(i);
 	publish_cycle();
 	can_start = can_cancel = can_fill = can_schedule = -1;
+	stats_due = true;
 	state_due = true;
 	update_due = true;
 	state_tick = xTaskGetTickCount() - pdMS_TO_TICKS(STATE_GAP_MS);
@@ -435,6 +496,7 @@ static const struct {
 	{ "cancel", CMD_CANCEL },
 	{ "start_now", CMD_START_NOW },
 	{ "fill", CMD_FILL },
+	{ "maintenance_reset", CMD_MAINT_RESET },
 };
 
 // Ignored during a cycle; the published selection resets the select in Home Assistant
@@ -492,14 +554,16 @@ static bool start_ready(const char *name, int cyc)
 // {"cycle": key, "start_unix": n} / {"cycle": key, "finish_unix": n} (cycle optional)
 static void schedule_command(const char *name, const char *data)
 {
-	const char *label = !strcmp(name, "schedule_start") ? "schedule_start" : "schedule_finish";
+	const char *label = !strcmp(name, "schedule_start") ? "schedule_start" :
+			    !strcmp(name, "schedule_cheapest") ? "schedule_cheapest" : "schedule_finish";
 	struct cmd_req rq = { .type = CMD_SCHEDULE };
 	uint32_t ticket;
 	int res, cyc = cycle;
 	time_t t;
 	bool ok;
 
-	rq.schedule.mode = !strcmp(label, "schedule_start") ? SCHEDULE_START : SCHEDULE_FINISH;
+	rq.schedule.mode = !strcmp(label, "schedule_start") ? SCHEDULE_START :
+			    !strcmp(label, "schedule_cheapest") ? SCHEDULE_CHEAPEST : SCHEDULE_FINISH;
 	if (data[0] == '{') {
 		cJSON *j = cJSON_Parse(data), *start, *finish, *c;
 		bool has_start, has_finish;
@@ -512,7 +576,8 @@ static void schedule_command(const char *name, const char *data)
 		has_finish = cJSON_IsNumber(finish);
 		ok = ok && (has_start != has_finish);
 		if (ok) {
-			rq.schedule.mode = has_start ? SCHEDULE_START : SCHEDULE_FINISH;
+			rq.schedule.mode = !strcmp(label, "schedule_cheapest") ? SCHEDULE_CHEAPEST :
+					   has_start ? SCHEDULE_START : SCHEDULE_FINISH;
 			rq.schedule.target = (time_t)(has_start ? start->valuedouble : finish->valuedouble);
 		}
 		if (cJSON_IsString(c))
@@ -543,7 +608,19 @@ static void command(const char *name, const char *data)
 	int res, cyc = -1;
 	size_t i;
 
-	if (!strcmp(name, "schedule_start") || !strcmp(name, "schedule_finish")) {
+	if (!strcmp(name, "prices")) {
+		static struct tariff_forecast f;	// too large for the task stack
+
+		if (tariff_forecast_parse(data, (uint32_t)time(NULL), &f)) {
+			tariff_state_set(&f);
+			evlog_esp(EV_TARIFF_FORECAST, f.count, 0);
+		} else {
+			evlog_esp(EV_TARIFF_FORECAST, 0, 1);
+		}
+		return;
+	}
+	if (!strcmp(name, "schedule_start") || !strcmp(name, "schedule_finish") ||
+	    !strcmp(name, "schedule_cheapest")) {
 		schedule_command(name, data);
 		return;
 	}
@@ -776,7 +853,7 @@ static void track_connection(void)
 
 static void mqtt_task(void *arg)
 {
-	struct rx_msg msg;
+	static struct rx_msg msg;	// too large for the task stack
 	uint32_t app_seq = 0;
 
 	for (;;) {
@@ -795,6 +872,10 @@ static void mqtt_task(void *arg)
 		if (!connected())
 			continue;
 		update_state(app_wait(&app_seq, 0));
+		if (stats_due || stats_seen != monitor_seq()) {
+			stats_due = false;
+			publish_stats();
+		}
 		check_pending();
 	}
 }

@@ -27,6 +27,12 @@ Thank you to Matthias Hermeling for creating openrinse.
 - **Maintenance submenu** — Maintenance, Flush and Drain moved to Settings → Maintenance; Daily, Glass and Fruit are hidden by default and can be enabled under Cycles.
 - **Ignore cassette** — setting for using detergent blocks in the tub with the (empty) cassette still fitted; skips cassette dosing/read prompts and hides the cassette counter and menu entry.
 - **Fill the tank** — main-menu action for a fixed water supply to fill the tank until the float reads full, without starting a cycle.
+- **Cycle history and totals** — history ring of the last 1,024 cycles with water, energy and cost totals on the device and in the web UI.
+- **Maintenance and health tracking** — filter/heating-pad maintenance counter with due warnings, plus rolling health trends and predictive heater/fill/fault warnings.
+- **Custom presets** — up to six saved custom cycle presets on the device and in the web UI.
+- **Flexible pricing and tariff scheduling** — four-decimal € prices, separate peak and off-peak €/kWh prices with an easy-to-edit two-tariff weekly schedule (drag to paint hours, day toggles, Dutch preset), optional day-ahead prices over MQTT, and cheapest-start scheduling.
+- **Phone setup QR onboarding** — Settings → Phone setup shows a QR code to join the open setup AP on first install (captive portal opens `/setup`) and a LAN-IP QR code to open the web UI once connected to home Wi-Fi.
+- **Illustrated setup guide** — full hardware, installer and onboarding walkthrough in `GUIDE.md`.
 
 ## Device interface
 
@@ -73,7 +79,7 @@ The OpenRobert installer will automatically create a backup, allowing you to res
 Aborting at any point before the install step leaves your dishwasher unmodified.  
 The installer backs up both controllers before writing anything; a saved backup can be used to restore the stock firmware.
 
-Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) (Chrome or Edge on a computer with a 3.3 V USB-UART adapter). It is hosted on GitHub Pages with the latest release's firmware served next to the page (`.github/workflows/pages.yml` shows the site layout). The original project's installer at `openrinse.github.io` installs upstream openrinse, not OpenRobert.
+For a complete illustrated walkthrough from opening the front panel and wiring the UART adapter through phone onboarding and home Wi-Fi, see **[GUIDE.md](GUIDE.md)**. Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) (Chrome or Edge on a computer with a 3.3 V USB-UART adapter). It is hosted on GitHub Pages with the latest release's firmware served next to the page (`.github/workflows/pages.yml` shows the site layout). The original project's installer at `openrinse.github.io` installs upstream openrinse, not OpenRobert.
 
 ## Features
 
@@ -94,6 +100,15 @@ Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) 
   - Fills the tank at scheduling time if it is not full (fixed supply), then holds the start; the schedule survives a reboot
   - Starts at the planned time once the machine is idle, the door is closed and the tank is full; "Start now" or cancel any time
   - Home Assistant: "Scheduled start" and "Scheduled finish" datetime entities (MQTT `cmd/schedule_start`, `cmd/schedule_finish`); HTTP `POST /api/schedule`
+  - Cheapest-by tariff scheduling (web UI: mode "Cheapest by" / MQTT `cmd/schedule_cheapest` / HTTP `{"cheapest":true,"finish_unix":...}`) picks the cheapest minute-aligned start before a finish deadline
+- Tariff settings (web UI only): two-tariff weekly schedule (`tariff_cheap_hours`, 42-char hex mask; drag to paint or click a day) with peak and off-peak energy prices used for cycle/history cost estimates, or day-ahead prices via MQTT
+- Saved custom-cycle presets (web UI, device main menu before Custom, and `/api/presets`)
+- Browser history page: totals for cycles/water/energy/cost (prices in €0.0001 units, shown as euro decimals in settings), recent runs, maintenance counter/reset and health warnings
+- Filter and heating-pad maintenance reminder: cycle counter with configurable interval (`maintenance_interval`, default 20), idle-screen warning and one-click reset; also Home Assistant button/sensors
+- Cycle history (1,024-run ring in the `storage` partition) and health trends: heating-rate and fill-time baselines with predictive warnings, plus fault streaks
+- Recalibrated cycle energy estimates (measured Efficient and Custom 40/70 runs, heater/pump/loss model)
+- MQTT day-ahead prices: publish retained JSON to `<prefix>/cmd/prices` (e.g. `{"start":"2026-12-29T00:00:00Z","step":3600,"prices":[0.3529,...]}` or slots with `start`/`price`); stored in RAM, no device tariff UI
+- HA stats entities via retained `<prefix>/stats`: total cycles/water/energy/cost, maintenance cycles/due, reset button, health warning, heating rate and fill time
 
 **Interface**
 - Modern, clean Material 3 style UI
@@ -119,6 +134,7 @@ Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) 
 **Network**
 - Local only except for update check which can be disabled
 - Web UI: status, start, all settings, log, debug
+- Device Settings → Phone setup: QR code to join the setup access point (captive portal opens setup) after first install, or QR code opening the web UI on the local network once connected to Wi-Fi
 - Home Assistant autodiscovery via MQTT
 - Remote start (disabled by default)
 - Optional web password
@@ -218,6 +234,7 @@ Attach ~2mm thick pieces of foam (as soft as possible, cut thinner strips if it'
 | `firmware/stubby` | ESP installer stub for backup / recon / install |
 | `firmware/cmake` | Version and build id |
 | `installer` | Web Serial installer |
+| `GUIDE.md` | Illustrated setup guide from hardware wiring to home Wi-Fi onboarding |
 | `THIRD_PARTY.md` | Third-party components and licences |
 | `LICENSES/` | Licence texts of third-party components |
 

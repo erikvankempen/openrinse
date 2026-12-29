@@ -10,6 +10,7 @@
 #include "display.h"
 #include "layout.h"
 #include "settings.h"
+#include "tariff_state.h"
 #include "splash.h"
 #include "wallclock.h"
 #include "wave.h"
@@ -110,6 +111,7 @@ static struct frame {
 	enum str_id ok, option[2];
 	int option_sel;
 	bool splash;
+	bool qr;
 } f;
 
 static struct {
@@ -133,6 +135,12 @@ static lv_obj_t *cons_row;		// consumption pills on the right of the header
 static struct tag_obj cons[3];
 static lv_obj_t *wave, *dots;
 static lv_obj_t *splash;		// full-screen logo overlay, last child so it covers the frame
+static lv_obj_t *qr_overlay, *qr_title, *qr_detail, *qr_back;
+static uint8_t qr_modules[QR_SIZE][QR_SIZE];
+#define QR_SCALE	5
+#define QR_PIX		(QR_SIZE * QR_SCALE)
+#define QR_X		((LCD_H_RES - QR_PIX) / 2)
+#define QR_Y		20
 static lv_obj_t *keybar, *key_left, *key_right, *btn[2], *btn_txt[2], *snack, *snack_txt;
 static char msg[48];
 static int64_t msg_until;
@@ -857,9 +865,11 @@ void lay_end(void)
 {
 	if (f.splash) {
 		visible(splash, true);
+		visible(qr_overlay, false);
 		return;
 	}
 	visible(splash, false);
+	visible(qr_overlay, f.qr);
 	apply_title();
 	flow();
 	apply_values();
@@ -1156,6 +1166,79 @@ static void keybar_build(lv_obj_t *scr)
 	lv_obj_add_flag(snack, LV_OBJ_FLAG_HIDDEN);
 }
 
+static void qr_draw(lv_event_t *e)
+{
+	lv_layer_t *layer = lv_event_get_layer(e);
+	lv_draw_rect_dsc_t rd;
+
+	lv_draw_rect_dsc_init(&rd);
+	rd.bg_color = lv_color_hex(0x111111);
+	rd.radius = 0;
+	for (int y = 0; y < QR_SIZE; y++) {
+		int x = 0;
+
+		while (x < QR_SIZE) {
+			int start;
+
+			if (!qr_modules[y][x]) {
+				x++;
+				continue;
+			}
+			start = x;
+			while (x < QR_SIZE && qr_modules[y][x])
+				x++;
+			lv_area_t a = {
+				.x1 = QR_X + start * QR_SCALE,
+				.y1 = QR_Y + y * QR_SCALE,
+				.x2 = QR_X + x * QR_SCALE - 1,
+				.y2 = QR_Y + (y + 1) * QR_SCALE - 1,
+			};
+			lv_draw_rect(layer, &rd, &a);
+		}
+	}
+}
+
+static lv_obj_t *qr_label(lv_obj_t *parent, const lv_font_t *font, uint32_t colour, int32_t y)
+{
+	lv_obj_t *l = label(parent, font, colour);
+
+	lv_obj_set_width(l, LCD_H_RES);
+	lv_obj_set_pos(l, 0, y);
+	lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+	lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+	lv_label_set_text(l, "");
+	return l;
+}
+
+static void qr_build(lv_obj_t *scr)
+{
+	qr_overlay = box(scr);
+	lv_obj_set_size(qr_overlay, LCD_H_RES, LCD_V_RES);
+	lv_obj_set_pos(qr_overlay, -PAD_LEFT, -PAD_TOP);
+	lv_obj_set_style_bg_color(qr_overlay, lv_color_hex(0xffffff), 0);
+	lv_obj_set_style_bg_opa(qr_overlay, LV_OPA_COVER, 0);
+	lv_obj_add_event_cb(qr_overlay, qr_draw, LV_EVENT_DRAW_MAIN, NULL);
+	qr_title = qr_label(qr_overlay, &font_label, COL_ON_SURFACE, QR_Y + QR_PIX + 20);
+	qr_detail = qr_label(qr_overlay, &font_caption, COL_ON_SURFACE_VAR, QR_Y + QR_PIX + 40);
+	qr_back = qr_label(qr_overlay, &font_caption, COL_ON_SURFACE_VAR, QR_Y + QR_PIX + 56);
+	lv_obj_add_flag(qr_overlay, LV_OBJ_FLAG_HIDDEN);
+}
+
+void lay_qr(const uint8_t modules[QR_SIZE][QR_SIZE], const char *title, const char *detail)
+{
+	char back[48];
+
+	f.qr = true;
+	if (memcmp(qr_modules, modules, sizeof(qr_modules))) {
+		memcpy(qr_modules, modules, sizeof(qr_modules));
+		lv_obj_invalidate(qr_overlay);
+	}
+	set_text(qr_title, title ? title : "");
+	set_text(qr_detail, detail ? detail : "");
+	snprintf(back, sizeof(back), "<  %s", str(S_BACK));
+	set_text(qr_back, back);
+}
+
 // Splash: the logo bitmap centred on the black box. Drawn as an image in the draw event: the LV_IMAGE
 // widget is disabled in the firmware build (sdkconfig) and wave.c draws its masks the same way.
 static void splash_draw(lv_event_t *e)
@@ -1211,6 +1294,7 @@ void lay_build(void)
 	tags_build(scr);
 	progress_build(scr);
 	keybar_build(scr);
+	qr_build(scr);
 	splash_build(scr);
 }
 
@@ -1289,11 +1373,12 @@ void cycle_chips(const struct cycle_sel *sel, time_t start)
 }
 
 // Under the chips: estimated fill water, energy and cost of the cycle, each toggled in the web settings.
-// Cost only appears when an energy or detergent unit price is set (euro cents), and the show_cost toggle is on.
+// Cost only appears when an energy or detergent unit price is set (0.0001 euro units), and show_cost is on.
 void cycle_estimate(const struct cycle_sel *sel)
 {
 	uint16_t ml = cycle_water_ml(sel), wh = cycle_energy_wh(sel);
-	unsigned tenths, cents = 0;
+	unsigned tenths;
+	uint32_t cents = 0;
 	bool water = ml && settings_get(SET_SHOW_WATER);
 	bool energy = wh && settings_get(SET_SHOW_ENERGY);
 	bool cost = false;
@@ -1305,12 +1390,12 @@ void cycle_estimate(const struct cycle_sel *sel)
 		f.cons_text[i][0] = 0;
 	}
 	if (wh && settings_get(SET_SHOW_COST)) {
-		unsigned eprice = settings_get(SET_ENERGY_PRICE), dprice = settings_get(SET_DETERGENT_PRICE);
-		if (eprice || dprice) {
-			const struct cycle_def *d = cycle_get(sel->id);
-			cents = (wh * eprice + 500u) / 1000u;
-			if (dprice && d)
-				cents += dprice * d->doses;
+		uint32_t peak = settings_get(SET_ENERGY_PRICE), off = settings_get(SET_ENERGY_OFFPEAK_PRICE);
+		uint32_t dprice = settings_get(SET_DETERGENT_PRICE);
+		uint32_t eprice = tariff_state_energy_price_e4(time(NULL));
+
+		if (peak || off || dprice) {
+			cents = cycle_cost_cents(sel, eprice, dprice);
 			cost = true;
 		}
 	}
@@ -1327,7 +1412,7 @@ void cycle_estimate(const struct cycle_sel *sel)
 	}
 	if (cost) {
 		f.cons_icon[2] = ICON_MONEY;
-		snprintf(f.cons_text[2], sizeof(f.cons_text[2]), "€%u.%02u", cents / 100u, cents % 100u);
+		snprintf(f.cons_text[2], sizeof(f.cons_text[2]), "€%u.%02u", (unsigned)(cents / 100u), (unsigned)(cents % 100u));
 	}
 	f.has_cons = f.cons_text[0][0] || f.cons_text[1][0] || f.cons_text[2][0];
 }

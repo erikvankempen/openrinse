@@ -7,6 +7,7 @@
 
 #include "input.h"
 #include "layout.h"
+#include "monitor.h"
 #include "screen.h"
 #include "settings.h"
 #include "ui.h"
@@ -14,7 +15,7 @@
 #include "wallclock.h"
 #include "wifi.h"
 
-enum { ITEM_MAINTENANCE = SET_COUNT, ITEM_NETWORK, ITEM_PASSWORD, ITEM_FIRMWARE, ITEMS_MAX };
+enum { ITEM_MAINTENANCE = SET_COUNT, ITEM_NETWORK, ITEM_SETUP_QR, ITEM_PASSWORD, ITEM_FIRMWARE, ITEMS_MAX };
 
 // Device texts per value instead of settings_format(), and per value details; S_NONE: none
 struct device_text {
@@ -50,6 +51,7 @@ static void enter(void)
 			items[count++] = id;
 	items[count++] = ITEM_MAINTENANCE;
 	items[count++] = ITEM_NETWORK;
+	items[count++] = ITEM_SETUP_QR;
 	items[count++] = ITEM_PASSWORD;
 	items[count++] = ITEM_FIRMWARE;
 	sel = 0;
@@ -130,6 +132,8 @@ static void key(uint8_t key, const struct app_state *s)
 		nav_push(&scr_maintenance);
 	else if (item == ITEM_NETWORK)
 		nav_push(&scr_network);
+	else if (item == ITEM_SETUP_QR)
+		nav_push(&scr_qr);
 	else if (item < SET_COUNT && editable(settings_def(item)))
 		change(item);
 }
@@ -248,6 +252,10 @@ static void render(const struct app_state *s)
 		lay_ok(S_ACT_OPEN);
 	} else if (item == ITEM_NETWORK) {
 		render_network(s);
+	} else if (item == ITEM_SETUP_QR) {
+		lay_str(SL_TITLE, S_PHONE_SETUP);
+		lay_str(SL_BODY, S_PHONE_SETUP_HINT);
+		lay_ok(S_ACT_OPEN);
 	} else if (item == ITEM_PASSWORD) {
 		render_password(s);
 	} else if (item == ITEM_FIRMWARE) {
@@ -271,9 +279,10 @@ const struct screen scr_settings = {
 
 // ---- Maintenance submenu: machine care programs outside the normal cycle carousel ----
 
-enum { MAINT_CYCLE, MAINT_FLUSH, MAINT_DRAIN, MAINT_ITEMS };
+enum { MAINT_CYCLE, MAINT_FLUSH, MAINT_DRAIN, MAINT_RESET, MAINT_ITEMS };
 
-static uint8_t maint_sel;
+static uint8_t maint_sel, maint_option;
+static bool maint_confirm;
 
 static uint8_t maint_id(void)
 {
@@ -283,14 +292,28 @@ static uint8_t maint_id(void)
 static void maint_enter(void)
 {
 	maint_sel = MAINT_CYCLE;
+	maint_confirm = false;
 }
 
 static void maint_key(uint8_t key, const struct app_state *s)
 {
+	if (maint_confirm) {
+		int o = option_key(&maint_option, key);
+
+		if (o >= 0) {
+			if (o == 0)
+				ui_cmd_type(CMD_MAINT_RESET);
+			maint_confirm = false;
+		}
+		return;
+	}
 	if (list_step(&maint_sel, key, MAINT_ITEMS) || key != KEY_OK)
 		return;
 	if (maint_sel == MAINT_DRAIN) {
 		ui_cmd_type(CMD_DRAIN);
+	} else if (maint_sel == MAINT_RESET) {
+		maint_confirm = true;
+		maint_option = 0;
 	} else {
 		struct cycle_sel cs = { .id = maint_id() };
 
@@ -301,6 +324,27 @@ static void maint_key(uint8_t key, const struct app_state *s)
 static void maint_render(const struct app_state *s)
 {
 	(void)s;
+	if (maint_sel == MAINT_RESET) {
+		uint16_t interval = 20;
+		struct hist_stats st;
+		bool due = false;
+
+		monitor_snapshot(&st, NULL, &interval, &due);
+		lay_compact();
+		lay_str(SL_OVER, S_GRP_MAINTENANCE);
+		lay_icon(ICON_WARN);
+		lay_str(SL_TITLE, S_MAINT_RESET);
+		lay_str(SL_DETAIL, S_MAINT_RESET_HINT);
+		if (maint_confirm) {
+			lay_role(ROLE_WARN);
+			lay_options(maint_option, S_ACT_RESET, S_ACT_CANCEL);
+		} else {
+			lay_text(SL_BODY, "%u / %u", (unsigned)st.maint_count, (unsigned)interval);
+			lay_ok(S_ACT_OPEN);
+		}
+		lay_list(maint_sel, MAINT_ITEMS, true);
+		return;
+	}
 	if (maint_sel == MAINT_DRAIN) {
 		lay_compact();
 		lay_str(SL_OVER, S_CYC_MAINTENANCE);

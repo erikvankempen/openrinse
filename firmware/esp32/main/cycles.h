@@ -78,3 +78,6 @@ uint8_t cycle_max_temp(const struct cycle_sel *s);
 // Energy is the measured-run model below for both fixed cycles and custom preset phases (custom_energy_wh).
 uint16_t cycle_water_ml(const struct cycle_sel *s);
 uint16_t cycle_energy_wh(const struct cycle_sel *s);
+// Estimated cost: e4 is 0.0001 euro (e.g. energy 0.3529 EUR/kWh = 3529)
+uint32_t cycle_cost_e4(const struct cycle_sel *s, uint32_t energy_price_e4, uint32_t detergent_price_e4);
+uint32_t cycle_cost_cents(const struct cycle_sel *s, uint32_t energy_price_e4, uint32_t detergent_price_e4);

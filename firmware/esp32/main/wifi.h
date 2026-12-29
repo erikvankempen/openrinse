@@ -59,6 +59,8 @@ const char *wifi_hostname(void);
 bool wifi_portal_active(void);
 // Starts the setup access point; returns at once, any task
 void wifi_portal_request(void);
+// Keep the setup access point up while the QR screen is shown
+void wifi_portal_keepalive(void);
 void wifi_info(struct wifi_info *wi);
 // Empty or WIFI_PASS_MIN..WIFI_PASS_MAX characters
 bool wifi_pass_valid(const char *pass);

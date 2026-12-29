@@ -9,6 +9,7 @@
 enum schedule_mode {
 	SCHEDULE_START,
 	SCHEDULE_FINISH,
+	SCHEDULE_CHEAPEST,	// finish by target, start chosen by tariff_cheapest_start
 };
 
 // Planned start (Unix time) for a target: the target itself, or the target minus the cycle duration rounded to
