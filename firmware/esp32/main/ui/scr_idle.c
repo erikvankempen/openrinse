@@ -4,12 +4,30 @@
 
 #include "input.h"
 #include "layout.h"
+#include "monitor.h"
+#include "presets.h"
 #include "screen.h"
 #include "settings.h"
 #include "ui.h"
 #include "wallclock.h"
 
-enum { ITEM_UPDATE = CYC_COUNT, ITEM_SETTINGS, ITEM_CASSETTE, ITEM_FILL, ITEM_DELAY, ITEMS_MAX };
+enum {
+	ITEM_UPDATE = CYC_COUNT, ITEM_SETTINGS, ITEM_CASSETTE, ITEM_FILL, ITEM_DELAY, ITEM_PRESET,
+	ITEMS_MAX = ITEM_PRESET + PRESET_MAX
+};
+
+static uint8_t preset_count;
+static struct presets idle_presets;
+
+static void load_presets(void)
+{
+	char buf[PRESETS_BUF_MAX + 1];
+
+	settings_get_str(SET_CUSTOM_PRESETS, buf, sizeof(buf));
+	if (!presets_decode(buf, &idle_presets))
+		presets_clear(&idle_presets);
+	preset_count = idle_presets.count;
+}
 
 static uint8_t cur;		// item shown: cycle id or ITEM_*
 
@@ -25,6 +43,9 @@ static uint8_t items(uint8_t *list, const struct app_state *s)
 	for (uint8_t p = 0; p < CYC_COUNT; p++) {
 		uint8_t c = cycle_at(p);
 
+		if (c == CYC_CUSTOM)
+			for (uint8_t i = 0; i < preset_count; i++)
+				list[n++] = ITEM_PRESET + i;
 		if (!cycle_is_maintenance(c) && settings_cycle_visible(c))
 			list[n++] = c;
 	}
@@ -69,6 +90,7 @@ static void enter(void)
 {
 	struct cycle_sel recent;
 
+	load_presets();
 	settings_recent_cycle(&recent);
 	cur = recent.id;
 }
@@ -85,7 +107,15 @@ static void key(uint8_t key, const struct app_state *s)
 	if (key != KEY_OK)
 		return;
 	cur = list[i];
-	if (cur == ITEM_UPDATE) {
+	if (cur >= ITEM_PRESET && cur < ITEM_PRESET + PRESET_MAX) {
+		uint8_t idx = cur - ITEM_PRESET;
+
+		if (idx < idle_presets.count) {
+			cs = (struct cycle_sel){ .id = CYC_CUSTOM, .minutes = idle_presets.p[idx].minutes,
+						  .temp_c = idle_presets.p[idx].temp_c };
+			start_cycle(&cs, s);
+		}
+	} else if (cur == ITEM_UPDATE) {
 		install();
 	} else if (cur == ITEM_SETTINGS) {
 		nav_push(&scr_settings);
@@ -158,13 +188,31 @@ static void render(const struct app_state *s)
 		lay_str(SL_TITLE, S_DELAY);
 		lay_str(SL_BODY, S_DELAY_HINT);
 		lay_ok(S_ACT_OPEN);
+	} else if (cur >= ITEM_PRESET && cur < ITEM_PRESET + PRESET_MAX && cur - ITEM_PRESET < idle_presets.count) {
+		struct cycle_sel cs = { .id = CYC_CUSTOM, .minutes = idle_presets.p[cur - ITEM_PRESET].minutes,
+					.temp_c = idle_presets.p[cur - ITEM_PRESET].temp_c };
+
+		lay_hero();
+		lay_icon(cycle_icon(CYC_CUSTOM));
+		lay_text(SL_TITLE, "%s", idle_presets.p[cur - ITEM_PRESET].name);
+		lay_text(SL_DETAIL, "%s", cycle_desc(CYC_CUSTOM));
+		cycle_chips(&cs, wallclock_dnd_end());
+		cycle_estimate(&cs);
+		lay_ok(S_ACT_START);
 	} else {
 		render_cycle(cur);
 	}
-	if (s->link.st.inputs & LINK_IN_DOOR_OPEN)
-		lay_meta(NULL, "%s", str(S_DOOR_OPEN));
-	else if (s->portal)
-		lay_meta(ICON_WIFI, "%s", str(S_WIFI_SETUP));
+	{
+		bool due = false;
+
+		monitor_snapshot(NULL, NULL, NULL, &due);
+		if (s->link.st.inputs & LINK_IN_DOOR_OPEN)
+			lay_meta(NULL, "%s", str(S_DOOR_OPEN));
+		else if (due)
+			lay_meta(ICON_WARN, "%s", str(S_MAINT_DUE));
+		else if (s->portal)
+			lay_meta(ICON_WIFI, "%s", str(S_WIFI_SETUP));
+	}
 	lay_list_wrap(i, n);
 	if (list[0] == ITEM_UPDATE)
 		lay_list_mark(0);

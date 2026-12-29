@@ -94,6 +94,15 @@ Use the [OpenRobert web installer](https://erikvankempen.github.io/openrobert/) 
   - Fills the tank at scheduling time if it is not full (fixed supply), then holds the start; the schedule survives a reboot
   - Starts at the planned time once the machine is idle, the door is closed and the tank is full; "Start now" or cancel any time
   - Home Assistant: "Scheduled start" and "Scheduled finish" datetime entities (MQTT `cmd/schedule_start`, `cmd/schedule_finish`); HTTP `POST /api/schedule`
+  - Cheapest-by tariff scheduling (web UI: mode "Cheapest by" / MQTT `cmd/schedule_cheapest` / HTTP `{"cheapest":true,"finish_unix":...}`) picks the cheapest minute-aligned start before a finish deadline
+- Tariff settings (web UI only): two-tariff weekly schedule as a 7×24 hour grid (`tariff_cheap_hours`, 42-char hex mask) or day-ahead prices via MQTT
+- Saved custom-cycle presets (web UI, device main menu before Custom, and `/api/presets`)
+- Browser history page: totals for cycles/water/energy/cost (prices in €0.0001 units, shown as euro decimals in settings), recent runs, maintenance counter/reset and health warnings
+- Filter and heating-pad maintenance reminder: cycle counter with configurable interval (`maintenance_interval`, default 20), idle-screen warning and one-click reset; also Home Assistant button/sensors
+- Cycle history (1,024-run ring in the `storage` partition) and health trends: heating-rate and fill-time baselines with predictive warnings, plus fault streaks
+- Recalibrated cycle energy estimates (measured Efficient and Custom 40/70 runs, heater/pump/loss model)
+- MQTT day-ahead prices: publish retained JSON to `<prefix>/cmd/prices` (e.g. `{"start":"2026-12-29T00:00:00Z","step":3600,"prices":[0.3529,...]}` or slots with `start`/`price`); stored in RAM, no device tariff UI
+- HA stats entities via retained `<prefix>/stats`: total cycles/water/energy/cost, maintenance cycles/due, reset button, health warning, heating rate and fill time
 
 **Interface**
 - Modern, clean Material 3 style UI

@@ -61,6 +61,7 @@ enum cmd_type {
 	CMD_START_NOW,			// starts the held CMD_START
 	CMD_FILL,			// fixed supply: fill the tank only (LINK_RCP_TANK)
 	CMD_SCHEDULE,			// delayed start: fill the tank if needed, hold the start until the planned time
+	CMD_MAINT_RESET,		// clear the filter/heating pad cycle counter
 	CMD_COUNT
 };
 
@@ -97,6 +98,7 @@ enum cmd_res {
 	CMD_ERR_TANK,			// held start: tank not full when the do-not-disturb time ended
 	CMD_ERR_FILL,			// CMD_FILL: fill mode is not fixed supply
 	CMD_ERR_TIME,			// CMD_SCHEDULE: wall time not valid (NTP)
+	CMD_ERR_TARIFF,			// no tariff source/price slot for the requested window
 };
 
 // Why a start is held

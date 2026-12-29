@@ -57,6 +57,10 @@ enum setting_id {
 	SET_MQTT_PREFIX,		// Home Assistant discovery prefix; default "homeassistant"
 	SET_SCHEDULE_CYCLE,		// internal: delayed start cycle, packed struct cycle_sel; 0: none
 	SET_SCHEDULE_START,		// internal: delayed start planned start, Unix time [s]; 0: none
+	SET_MAINT_INTERVAL,		// cycles between filter/heating pad reminders; 0: off
+	SET_TARIFF_SOURCE,		// enum tariff_source
+	SET_TARIFF_CHEAP_HOURS,		// 42 hex chars: 168 local cheap hours, Monday 00:00 first
+	SET_CUSTOM_PRESETS,		// internal: saved custom preset list
 	SET_COUNT
 };
 

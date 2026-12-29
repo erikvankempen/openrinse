@@ -12,6 +12,8 @@
 #include "commands.h"
 #include "evlog.h"
 #include "link_master.h"
+#include "monitor.h"
+#include "tariff_state.h"
 #include "lock.h"
 #include "settings.h"
 #include "stm32_update.h"
@@ -43,6 +45,32 @@ static struct cmd_wait waiting;
 
 static bool idle(const struct linkm_snapshot *s);
 
+// Resolves a schedule target to the planned start epoch. CHEAPEST uses the configured tariff source/forecast.
+static int schedule_plan(const struct cmd_req *rq, time_t now, time_t *plan)
+{
+	unsigned dur = cycle_duration_s(&rq->schedule.sel);
+
+	if (rq->schedule.mode == SCHEDULE_START) {
+		*plan = rq->schedule.target;
+		return CMD_OK;
+	}
+	if (rq->schedule.mode == SCHEDULE_FINISH) {
+		*plan = sched_planned_start(SCHEDULE_FINISH, rq->schedule.target, dur);
+		return CMD_OK;
+	}
+	if (rq->schedule.mode == SCHEDULE_CHEAPEST) {
+		struct tariff_plan tplan;
+
+		tariff_state_plan(&tplan);
+		if (tplan.source == TARIFF_SOURCE_OFF)
+			return CMD_ERR_TARIFF;
+		if (!tariff_cheapest_start(&tplan, now, rq->schedule.target, dur, plan))
+			return CMD_ERR_TARIFF;
+		return CMD_OK;
+	}
+	return CMD_ERR_PARAM;
+}
+
 static int check(const struct cmd_req *rq, enum cmd_src src)
 {
 	struct linkm_snapshot s;
@@ -58,6 +86,8 @@ static int check(const struct cmd_req *rq, enum cmd_src src)
 	}
 	if (rq->type == CMD_AUTH_RESET)
 		return src == CMD_SRC_DEVICE ? CMD_OK : CMD_ERR_SOURCE;
+	if (rq->type == CMD_MAINT_RESET)
+		return CMD_OK;
 	if (rq->type == CMD_FW_SWITCH && src != CMD_SRC_DEVICE)
 		return CMD_ERR_SOURCE;
 	if (rq->type == CMD_CART_READ)
@@ -72,12 +102,17 @@ static int check(const struct cmd_req *rq, enum cmd_src src)
 			return CMD_ERR_STATE;
 	}
 	if (rq->type == CMD_SCHEDULE) {
+		time_t plan;
+		int res;
+
 		if (!wallclock_valid())
 			return CMD_ERR_TIME;
 		if (!idle(&s) || cmd_waiting(NULL) || (s.st.inputs & LINK_IN_DOOR_OPEN))
 			return CMD_ERR_STATE;
-		if (sched_planned_start(rq->schedule.mode, rq->schedule.target,
-					cycle_duration_s(&rq->schedule.sel)) <= time(NULL))
+		res = schedule_plan(rq, time(NULL), &plan);
+		if (res != CMD_OK)
+			return res;
+		if (plan <= time(NULL))
 			return CMD_ERR_PARAM;
 	}
 	if (rq->type == CMD_REBOOT || rq->type == CMD_FW_SWITCH)
@@ -99,7 +134,7 @@ static bool params_valid(const struct cmd_req *rq)
 
 		if (sel->id >= CYC_COUNT || (sel->id == CYC_CUSTOM && !custom_valid(sel->minutes, sel->temp_c)))
 			return false;
-		return rq->schedule.mode <= SCHEDULE_FINISH;
+		return rq->schedule.mode <= SCHEDULE_CHEAPEST;
 	}
 	if (rq->type != CMD_START)
 		return true;
@@ -154,7 +189,7 @@ static bool idle(const struct linkm_snapshot *s)
 	return s->up && s->status_valid && !s->incompatible && s->st.state == LINK_ST_IDLE;
 }
 
-static void launch(struct cmd_done *d, const struct cmd_req *rq)
+static void launch(struct cmd_done *d, const struct cmd_req *rq, uint8_t src)
 {
 	uint8_t fill = rq->start.fill == CMD_FILL_SETTING ? settings_get(SET_FILL) : rq->start.fill;
 	struct cart_dose dose = {
@@ -179,8 +214,10 @@ static void launch(struct cmd_done *d, const struct cmd_req *rq)
 	}
 	d->link_res = d->start.link_res;
 	d->res = link_res(d->link_res);
-	if (d->res == CMD_OK)
+	if (d->res == CMD_OK) {
 		settings_set_recent_cycle(&rq->start.sel);
+		monitor_note_start(&rq->start.sel, src);
+	}
 }
 
 // The tank is filled when a held start is requested, not by the unattended start
@@ -208,7 +245,7 @@ static void start(struct cmd_done *d, const struct item *it)
 	}
 	linkm_get(&s);
 	if (!end || !idle(&s)) {
-		launch(d, rq);
+		launch(d, rq, it->src);
 		return;
 	}
 	if (!tank_fill(d, fill, &s))
@@ -225,9 +262,13 @@ static void schedule_start(struct cmd_done *d, const struct item *it)
 {
 	const struct cmd_req *rq = &it->rq;
 	struct linkm_snapshot s;
-	time_t start = sched_planned_start(rq->schedule.mode, rq->schedule.target,
-					   cycle_duration_s(&rq->schedule.sel));
+	time_t start;
+	int pres = schedule_plan(rq, time(NULL), &start);
 
+	if (pres != CMD_OK) {
+		d->res = pres;
+		return;
+	}
 	linkm_get(&s);
 	if (!tank_fill(d, settings_get(SET_FILL), &s))
 		return;
@@ -250,7 +291,7 @@ static void start_now(struct cmd_done *d, uint8_t src)
 		d->res = CMD_ERR_STATE;
 		return;
 	}
-	launch(d, &held.rq);
+	launch(d, &held.rq, held.src);
 	if (d->res == CMD_OK)
 		wait_end(WAIT_END_NOW, src);
 }
@@ -278,7 +319,7 @@ static void dnd_tick(struct cmd_done *d, struct cmd_wait *w, const struct linkm_
 	d->link_res = LINK_RES_OK;
 	// The start is unattended: it must not fill the tank
 	if (s->st.inputs & LINK_IN_TANK_FULL)
-		launch(d, &held.rq);
+		launch(d, &held.rq, held.src);
 	else
 		d->res = CMD_ERR_TANK;
 	if (d->res == CMD_OK) {
@@ -304,7 +345,7 @@ static void sched_tick(struct cmd_done *d, const struct cmd_wait *w, const struc
 	d->type = CMD_START;
 	d->src = held.src;
 	d->link_res = LINK_RES_OK;
-	launch(d, &held.rq);
+	launch(d, &held.rq, held.src);
 	if (d->res == CMD_OK) {
 		wait_end(WAIT_END_TIME, 0);
 		return;
@@ -389,6 +430,10 @@ static void execute(const struct item *it, struct cmd_done *d)
 	}
 	case CMD_SCHEDULE:
 		schedule_start(d, it);
+		break;
+	case CMD_MAINT_RESET:
+		monitor_maintenance_reset(it->src);
+		d->res = CMD_OK;
 		break;
 	case CMD_CART_READ:
 		if (!settings_get(SET_RESERVOIR) && !settings_get(SET_IGNORE_CASSETTE))
@@ -576,6 +621,7 @@ const char *cmd_res_str(int res)
 		[CMD_ERR_TANK]		= S_ERR_TANK,
 		[CMD_ERR_FILL]		= S_ERR_FILL,
 		[CMD_ERR_TIME]		= S_ERR_TIME,
+		[CMD_ERR_TARIFF]	= S_ERR_TARIFF,
 	};
 
 	if (res == CMD_OK)
@@ -602,6 +648,7 @@ const char *cmd_type_str(int type)
 		[CMD_START_NOW]		= "start_now",
 		[CMD_FILL]		= "fill",
 		[CMD_SCHEDULE]		= "schedule",
+		[CMD_MAINT_RESET]	= "maintenance_reset",
 	};
 
 	return type >= 0 && type < (int)(sizeof(names) / sizeof(names[0])) ? names[type] : "?";

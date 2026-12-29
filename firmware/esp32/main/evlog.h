@@ -57,6 +57,13 @@ enum evlog_esp {
 	EV_WAIT_START,		// start held by do not disturb; a: enum cycle_id, b: enum cmd_src
 	EV_WAIT_END,		// a: enum cmd_wait_end, b: detail (commands.h)
 	EV_SCHEDULE_SET,	// delayed start set; a: enum cycle_id, b: enum cmd_src
+	EV_CYCLE_END,		// a: enum cycle_id << 8 | end reason, b: energy Wh << 16 | duration s
+	EV_MAINT_DUE,		// a: cycles since reset, b: interval
+	EV_MAINT_RESET,		// a: old count, b: enum cmd_src
+	EV_HEALTH_WARN,		// a: warn bitmask before, b: warn bitmask after
+	EV_TARIFF_FORECAST,	// a: accepted slots, b: result (0 ok, 1 parse, 2 stale)
+	EV_HISTORY_CLEAR,	// b: enum cmd_src (0 local/web)
+	EV_PRESETS_CHANGE,	// a: new preset count, b: enum cmd_src
 };
 
 enum evlog_setting {
@@ -103,6 +110,10 @@ enum evlog_setting {
 	EVLOG_SET_SHOW_COST,
 	EVLOG_SET_ENERGY_PRICE,
 	EVLOG_SET_DETERGENT_PRICE,
+	EVLOG_SET_MAINT_INTERVAL,
+	EVLOG_SET_TARIFF_SOURCE,
+	EVLOG_SET_TARIFF_CHEAP_HOURS,
+	EVLOG_SET_CUSTOM_PRESETS,
 };
 
 struct evlog_rec {

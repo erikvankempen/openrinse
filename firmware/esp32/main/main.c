@@ -21,6 +21,8 @@
 #include "confirm.h"
 #include "evlog.h"
 #include "link_master.h"
+#include "monitor.h"
+#include "tariff_state.h"
 #include "net.h"
 #include "pumps.h"
 #include "settings.h"
@@ -262,6 +264,8 @@ void app_main(void)
 
 	stm32_update_init();
 	linkm_start();
+	tariff_state_init();
+	monitor_init();
 	cmd_init();
 	if (safe_mode) {
 		ESP_LOGW(TAG, "%lu crash resets in a row: UI disabled", (unsigned long)crash_boots);

@@ -10,6 +10,9 @@
 #include "app.h"
 #include "auth.h"
 #include "commands.h"
+#include "monitor.h"
+#include "presets.h"
+#include "tariff_state.h"
 #include "debug.h"
 #include "cycles.h"
 #include "evlog.h"
@@ -182,6 +185,7 @@ static const struct {
 	{ "drain", CMD_DRAIN },
 	{ "fill", CMD_FILL },
 	{ "door", CMD_DOOR_RELEASE },
+	{ "maintenance_reset", CMD_MAINT_RESET },
 };
 
 static esp_err_t command_post(httpd_req_t *req)
@@ -275,23 +279,28 @@ static esp_err_t schedule_post(httpd_req_t *req)
 {
 	struct cmd_req rq = { .type = CMD_SCHEDULE };
 	struct cmd_done d;
-	const cJSON *cyc, *su, *fu;
+	const cJSON *cyc, *su, *fu, *ch;
 	cJSON *b, *j;
 	struct tm tm;
-	bool ok;
+	bool ok, cheapest;
 	int res, id;
 
 	b = api_recv_json(req);
 	cyc = b ? cJSON_GetObjectItemCaseSensitive(b, "cycle") : NULL;
 	su = b ? cJSON_GetObjectItemCaseSensitive(b, "start_unix") : NULL;
 	fu = b ? cJSON_GetObjectItemCaseSensitive(b, "finish_unix") : NULL;
+	ch = b ? cJSON_GetObjectItemCaseSensitive(b, "cheapest") : NULL;
+	cheapest = cJSON_IsTrue(ch);
 	id = cJSON_IsString(cyc) ? cycle_find(cyc->valuestring) : -1;
 	ok = id >= 0 && (cJSON_IsNumber(su) != cJSON_IsNumber(fu));
+	if (ok && cheapest && !cJSON_IsNumber(fu))
+		ok = false;
 	if (ok) {
 		double v = cJSON_IsNumber(su) ? su->valuedouble : fu->valuedouble;
 
 		rq.schedule.sel.id = id;
-		rq.schedule.mode = cJSON_IsNumber(su) ? SCHEDULE_START : SCHEDULE_FINISH;
+		rq.schedule.mode = cheapest ? SCHEDULE_CHEAPEST :
+				   cJSON_IsNumber(su) ? SCHEDULE_START : SCHEDULE_FINISH;
 		ok = v > 0 && v <= 4294967295.0;
 		rq.schedule.target = (time_t)v;
 	}
@@ -305,13 +314,23 @@ static esp_err_t schedule_post(httpd_req_t *req)
 	cJSON_Delete(b);
 	if (!ok)
 		return api_send_error(req, "400 Bad Request",
-			"body {\"cycle\": key, \"minutes\": n, \"temp\": n (custom), \"start_unix\": n} "
-			"or {\"cycle\": key, \"finish_unix\": n}");
+			"body {\"cycle\": key, \"minutes\": n, \"temp\": n (custom), \"start_unix\": n}, "
+			"{\"cycle\": key, \"finish_unix\": n} or {\"cycle\": key, \"finish_unix\": n, \"cheapest\": true}");
 	res = cmd_run(&rq, CMD_SRC_WEB, CMD_WAIT_MS, &d);
 	j = cJSON_CreateObject();
 	if (d.held) {
 		unsigned dur = cycle_duration_s(&rq.schedule.sel);
-		time_t start = sched_planned_start(rq.schedule.mode, rq.schedule.target, dur);
+		time_t start;
+
+		if (rq.schedule.mode == SCHEDULE_CHEAPEST) {
+			struct tariff_plan plan;
+
+			tariff_state_plan(&plan);
+			if (!tariff_cheapest_start(&plan, time(NULL), rq.schedule.target, dur, &start))
+				start = rq.schedule.target;
+		} else {
+			start = sched_planned_start(rq.schedule.mode, rq.schedule.target, dur);
+		}
 		time_t finish = sched_planned_finish(start, dur);
 		char t[8];
 
@@ -526,6 +545,231 @@ static esp_err_t settings_post(httpd_req_t *req)
 	return api_send_json(req, out, !all_ok ? "400 Bad Request" : confirm ? "202 Accepted" : NULL);
 }
 
+
+static void add_time(cJSON *o, const char *key, time_t t)
+{
+	struct tm tm;
+	char buf[24] = "";
+
+	if (wallclock_local(t, &tm))
+		strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tm);
+	cJSON_AddStringToObject(o, key, buf);
+}
+
+// ---- history / maintenance / health ----
+
+static void add_maintenance_json(cJSON *o, const struct hist_stats *st, uint16_t interval, bool due)
+{
+	cJSON_AddNumberToObject(o, "cycles", st->maint_count);
+	cJSON_AddNumberToObject(o, "interval", interval);
+	cJSON_AddBoolToObject(o, "due", due);
+	cJSON_AddNumberToObject(o, "last_reset_unix", st->maint_reset_unix);
+}
+
+static void add_health_json(cJSON *o, const struct health_result *hr)
+{
+	cJSON_AddBoolToObject(o, "warning", hr->warn != 0);
+	cJSON_AddNumberToObject(o, "issues", hr->warn);
+	if (hr->heat_rate_c != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(o, "heat_rate_c", hr->heat_rate_c);
+	if (hr->heat_baseline_c != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(o, "baseline_heat_rate_c", hr->heat_baseline_c);
+	if (hr->prefill_s != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(o, "prefill_s", hr->prefill_s);
+	if (hr->prefill_baseline_c != HIST_UNKNOWN_U16)
+		cJSON_AddNumberToObject(o, "baseline_prefill_s", hr->prefill_baseline_c);
+	cJSON_AddNumberToObject(o, "faults", hr->faults);
+}
+
+static const char *hist_result_name(uint8_t r)
+{
+	switch (r) {
+	case LINK_END_DONE: return "done";
+	case LINK_END_CANCELLED: return "cancelled";
+	case LINK_END_ABORTED: return "aborted";
+	case LINK_END_START_FAILED: return "start_failed";
+	default: return "unknown";
+	}
+}
+
+static esp_err_t history_get(httpd_req_t *req)
+{
+	struct hist_stats st;
+	struct health_result hr;
+	uint16_t interval;
+	bool due;
+	int n = query_int(req, "n", 20);
+	struct hist_rec *recs;
+	cJSON *j, *tot, *maint, *health, *arr;
+	unsigned got;
+
+	if (n < 1)
+		n = 1;
+	if (n > 100)
+		n = 100;
+	monitor_snapshot(&st, &hr, &interval, &due);
+	recs = malloc((size_t)n * sizeof(*recs));
+	if (!recs)
+		return api_send_error(req, "500 Internal Server Error", "out of memory");
+	got = monitor_latest(recs, (unsigned)n);
+	j = cJSON_CreateObject();
+	tot = cJSON_AddObjectToObject(j, "totals");
+	cJSON_AddNumberToObject(tot, "cycles", st.cycles);
+	cJSON_AddNumberToObject(tot, "water_ml", st.water_ml);
+	cJSON_AddNumberToObject(tot, "energy_wh", st.energy_wh);
+	cJSON_AddNumberToObject(tot, "cost_e4", st.cost_e4);
+	maint = cJSON_AddObjectToObject(j, "maintenance");
+	add_maintenance_json(maint, &st, interval, due);
+	health = cJSON_AddObjectToObject(j, "health");
+	add_health_json(health, &hr);
+	arr = cJSON_AddArrayToObject(j, "records");
+	for (unsigned i = 0; i < got; i++) {
+		const struct hist_rec *r = &recs[i];
+		cJSON *o = cJSON_CreateObject();
+		const struct cycle_def *d = r->cycle_id < CYC_COUNT ? cycle_get(r->cycle_id) : NULL;
+
+		cJSON_AddNumberToObject(o, "seq", r->seq);
+		if (r->start_unix) {
+			add_time(o, "start", (time_t)r->start_unix);
+		}
+		cJSON_AddNumberToObject(o, "duration_s", r->duration_s);
+		cJSON_AddStringToObject(o, "cycle", d ? d->key : "unknown");
+		if (r->cycle_id == CYC_CUSTOM) {
+			cJSON_AddNumberToObject(o, "minutes", r->minutes);
+			cJSON_AddNumberToObject(o, "temp", r->temp_c);
+		}
+		if (r->end_reason != 0xff)
+			cJSON_AddStringToObject(o, "result", hist_result_name(r->end_reason));
+		if (r->end_reason == LINK_END_ABORTED)
+			cJSON_AddNumberToObject(o, "fault", r->fault);
+		cJSON_AddNumberToObject(o, "energy_wh", r->energy_wh);
+		cJSON_AddNumberToObject(o, "water_ml", r->water_ml);
+		cJSON_AddNumberToObject(o, "cost_e4", r->cost_e4);
+		if (r->heat_rate_c != HIST_UNKNOWN_U16)
+			cJSON_AddNumberToObject(o, "heat_rate_c", r->heat_rate_c);
+		if (r->prefill_s != HIST_UNKNOWN_U16)
+			cJSON_AddNumberToObject(o, "prefill_s", r->prefill_s);
+		cJSON_AddItemToArray(arr, o);
+	}
+	free(recs);
+	return api_send_json(req, j, NULL);
+}
+
+static esp_err_t history_clear_post(httpd_req_t *req)
+{
+	cJSON *j = cJSON_CreateObject();
+	(void)req;
+
+	monitor_history_clear(CMD_SRC_WEB);
+	cJSON_AddBoolToObject(j, "ok", true);
+	return api_send_json(req, j, NULL);
+}
+
+// ---- presets ----
+
+static void add_presets_json(cJSON *j)
+{
+	struct presets p;
+	char buf[PRESETS_BUF_MAX + 1];
+	cJSON *arr = cJSON_AddArrayToObject(j, "presets");
+
+	settings_get_str(SET_CUSTOM_PRESETS, buf, sizeof(buf));
+	if (!presets_decode(buf, &p))
+		presets_clear(&p);
+	for (unsigned i = 0; i < p.count; i++) {
+		cJSON *o = cJSON_CreateObject();
+		cJSON_AddStringToObject(o, "name", p.p[i].name);
+		cJSON_AddNumberToObject(o, "minutes", p.p[i].minutes);
+		cJSON_AddNumberToObject(o, "temp", p.p[i].temp_c);
+		cJSON_AddItemToArray(arr, o);
+	}
+}
+
+static esp_err_t presets_get(httpd_req_t *req)
+{
+	cJSON *j = cJSON_CreateObject();
+	add_presets_json(j);
+	return api_send_json(req, j, NULL);
+}
+
+static esp_err_t presets_post(httpd_req_t *req)
+{
+	cJSON *b = api_recv_json(req), *j = cJSON_CreateObject();
+	const cJSON *act = b ? cJSON_GetObjectItemCaseSensitive(b, "action") : NULL;
+	const char *err = NULL;
+	struct presets p;
+	char buf[PRESETS_BUF_MAX + 1];
+
+	settings_get_str(SET_CUSTOM_PRESETS, buf, sizeof(buf));
+	if (!presets_decode(buf, &p))
+		presets_clear(&p);
+	if (!b || !cJSON_IsString(act)) {
+		err = "body must be {\"action\":\"save\",\"name\":...,\"minutes\":n,\"temp\":n} or {\"action\":\"delete\",\"index\":n}";
+	} else if (!strcmp(act->valuestring, "delete")) {
+		const cJSON *ix = cJSON_GetObjectItemCaseSensitive(b, "index");
+		int idx = cJSON_IsNumber(ix) ? (int)ix->valuedouble : -1;
+
+		if (!presets_delete(&p, idx))
+			err = "invalid index";
+	} else if (!strcmp(act->valuestring, "save")) {
+		const cJSON *nm = cJSON_GetObjectItemCaseSensitive(b, "name");
+		const cJSON *ix = cJSON_GetObjectItemCaseSensitive(b, "index");
+		int idx = cJSON_IsNumber(ix) ? (int)ix->valuedouble : -1;
+		int min = json_u8(b, "minutes"), temp = json_u8(b, "temp");
+
+		if (!cJSON_IsString(nm) || min < 0 || temp < 0) {
+			err = "name, minutes and temp are required";
+		} else if (presets_upsert(&p, idx, nm->valuestring, (uint8_t)min, (uint8_t)temp) < 0) {
+			err = "invalid preset or list full";
+		} else if (!presets_encode(&p, buf, sizeof(buf))) {
+			err = "presets too long";
+		} else if (settings_set_str(SET_CUSTOM_PRESETS, buf, SETTING_SRC_INTERNAL) != SETTINGS_OK) {
+			err = "could not store";
+		} else {
+			evlog_esp(EV_PRESETS_CHANGE, p.count, CMD_SRC_WEB);
+		}
+	} else {
+		err = "unknown action";
+	}
+	cJSON_Delete(b);
+	if (err) {
+		cJSON_Delete(j);
+		return api_send_error(req, "400 Bad Request", err);
+	}
+	add_presets_json(j);
+	return api_send_json(req, j, NULL);
+}
+
+// ---- tariff diagnostics ----
+
+static esp_err_t tariff_get(httpd_req_t *req)
+{
+	struct tariff_plan plan;
+	cJSON *j = cJSON_CreateObject(), *slots;
+	char hex[TARIFF_MASK_HEX + 1];
+	time_t now = time(NULL);
+
+	tariff_state_plan(&plan);
+	tariff_mask_format(plan.mask, hex);
+	cJSON_AddNumberToObject(j, "source", plan.source);
+	cJSON_AddStringToObject(j, "cheap_hours", hex);
+	cJSON_AddNumberToObject(j, "updated_unix", plan.fc.updated_unix);
+	slots = cJSON_AddArrayToObject(j, "slots");
+	for (unsigned i = 0; i < plan.fc.count; i++) {
+		const struct tariff_slot *sl = &plan.fc.slots[i];
+		cJSON *o;
+
+		if ((time_t)sl->end <= now)
+			continue;
+		o = cJSON_CreateObject();
+		cJSON_AddNumberToObject(o, "start_unix", sl->start);
+		cJSON_AddNumberToObject(o, "end_unix", sl->end);
+		cJSON_AddNumberToObject(o, "price_eur", sl->price_e4 / 10000.0);
+		cJSON_AddItemToArray(slots, o);
+	}
+	return api_send_json(req, j, NULL);
+}
+
 // ---- password ----
 
 // {"password": "<new>"} sets or changes it, "" removes it; a set password is checked by the route auth
@@ -612,7 +856,7 @@ void api_register(void)
 	web_register("/api/start", HTTP_POST, start_post, WEB_AUTH | WEB_JSON);
 	web_register("/api/schedule", HTTP_POST, schedule_post, WEB_AUTH | WEB_JSON);
 	for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
-		static char uris[sizeof(commands) / sizeof(commands[0])][16];
+		static char uris[sizeof(commands) / sizeof(commands[0])][32];
 
 		snprintf(uris[i], sizeof(uris[i]), "/api/%s", commands[i].name);
 		web_register(uris[i], HTTP_POST, command_post, WEB_AUTH | WEB_JSON);
@@ -625,5 +869,10 @@ void api_register(void)
 	web_register("/api/cassette/rewind", HTTP_POST, rewind_post, WEB_AUTH | WEB_JSON);
 	web_register("/api/sound", HTTP_POST, sound_post, WEB_AUTH | WEB_JSON);
 	web_register("/api/pumps", HTTP_GET, pumps_get_handler, WEB_AUTH);
+	web_register("/api/history", HTTP_GET, history_get, WEB_AUTH);
+	web_register("/api/history/clear", HTTP_POST, history_clear_post, WEB_AUTH | WEB_JSON);
+	web_register("/api/presets", HTTP_GET, presets_get, WEB_AUTH);
+	web_register("/api/presets", HTTP_POST, presets_post, WEB_AUTH | WEB_JSON);
+	web_register("/api/tariff", HTTP_GET, tariff_get, WEB_AUTH);
 	debug_register();
 }
