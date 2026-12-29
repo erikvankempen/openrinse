@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_netif_ip_addr.h"
 #include "input.h"
 #include "layout.h"
 #include "qr.h"
@@ -37,7 +38,12 @@ static void render(const struct app_state *s)
 		snprintf(title, sizeof(title), str(S_QR_JOIN), s->host);
 		snprintf(detail, sizeof(detail), "%s", WIFI_SETUP_URL);
 	} else {
-		snprintf(payload, sizeof(payload), "http://%s.local/", s->host);
+		esp_ip4_addr_t ip = { .addr = s->ip };
+
+		if (s->ip)
+			snprintf(payload, sizeof(payload), "http://" IPSTR "/", IP2STR(&ip));
+		else
+			snprintf(payload, sizeof(payload), "http://%s.local/", s->host);
 		snprintf(title, sizeof(title), "%s", str(S_QR_WEB));
 		snprintf(detail, sizeof(detail), "%s", payload);
 	}

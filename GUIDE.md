@@ -187,11 +187,14 @@ dishwasher. The screen now shows a different QR code containing the web UI addre
 
 ![Web UI QR code on the dishwasher screen](docs/guide/device-web-ui-qr.png)
 
-Scan it with your phone camera to open the OpenRobert web UI directly in the phone browser. The address
-is also shown as text, normally **`http://openrinse-xxxxxx.local/`** (replace the suffix with your
-unit's host name). If your phone or network blocks mDNS `.local` names, use the IP address shown under
-**Settings → Network** on the dishwasher, for example `http://192.168.1.50/`. Bookmark the page for
-easy access.
+Scan it with your phone camera to open the OpenRobert web UI directly in the phone browser. The QR
+code uses the dishwasher's **LAN IP address** (for example `http://192.168.1.50/`); it does not rely on
+mDNS/`.local` name resolution, so it works on networks that block or do not support mDNS. The address is
+also shown as text on the screen and under **Settings → Network** on the dishwasher. Bookmark the page
+for easy access. Because the IP is assigned by your router's DHCP server, reserve a fixed lease for the
+dishwasher in your router if you want the QR code and bookmark to keep pointing to the same address
+after a reboot or lease renewal (on networks that support mDNS, `http://openrinse-xxxxxx.local/` remains
+available as a fallback).
 
 The same web UI is available from any computer or phone on the same home Wi-Fi network.
 
@@ -306,10 +309,15 @@ Open the **Update** tab in the web UI:
 
 **Web UI QR does not open**
 
-- Confirm the dishwasher shows **Connected** under **Settings → Network** and your phone is on the same
-  home Wi-Fi (not the setup access point).
-- Use the numeric IP address shown in **Settings → Network** if `.local` names do not resolve on your
-  phone/network.
+- The web UI QR code uses the dishwasher's numeric LAN IP address, so no DNS or mDNS is needed. Confirm
+  the dishwasher shows **Connected** under **Settings → Network** and your phone is on the same home
+  Wi-Fi (not the setup access point).
+- If the dishwasher's DHCP address changed after a router lease renewal, reopen **Settings → Phone
+  setup** on the dishwasher to show a QR code with the new IP, or reserve a fixed DHCP lease for the
+  dishwasher in your router. On networks that do support mDNS, `http://openrinse-xxxxxx.local/` can
+  also be typed manually as a fallback.
+- Some guest Wi-Fi networks enable client isolation, which blocks phones from reaching other devices;
+  use the main home SSID or disable AP/client isolation for the dishwasher's network.
 - If you set a web password, the browser asks for username/password. The username can be left empty;
   enter the web password.
 
