@@ -18,6 +18,10 @@ add_executable(core_test
 	test_mqtt_ha.c
 	test_dnd.c
 	test_schedule.c
+	test_history.c
+	test_health.c
+	test_presets.c
+	test_tariff.c
 	sim_hw.c
 	${LINK}/link.c
 	${LINK}/link_msg.c
@@ -32,6 +36,10 @@ add_executable(core_test
 	${ESP}/dnd.c
 	${ESP}/mqtt_ha.c
 	${ESP}/schedule.c
+	${ESP}/history.c
+	${ESP}/health.c
+	${ESP}/presets.c
+	${ESP}/tariff.c
 )
 
 target_include_directories(core_test PRIVATE ${SRC} ${SRC}/core ${LINK} ${ESP} ${CMAKE_CURRENT_SOURCE_DIR})
