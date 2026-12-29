@@ -125,7 +125,7 @@ static void finish_cycle(const struct linkm_snapshot *s)
 	hist_rec_init(&rec);
 	rec.flags = cyc.flags;
 	rec.start_unix = cyc.start_unix;
-	rec.duration_s = s->end_active_s > 0xffff ? 0xffff : s->end_active_s;
+	rec.duration_s = s->end_active_s;
 	rec.cycle_id = sel.id;
 	rec.minutes = sel.id == CYC_CUSTOM ? sel.minutes : 0;
 	rec.temp_c = sel.id == CYC_CUSTOM ? sel.temp_c : 0;
