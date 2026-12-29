@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenRobert</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.4 system-ui,sans-serif;max-width:56em;margin:0 auto;padding:0 .8em 2em;background:#f2f0ec;color:#222}
+header{display:flex;align-items:baseline;gap:.6em;padding:.7em 0 .3em}
+h1{font-size:1.3em;margin:0}h2{font-size:1.05em;margin:1.2em 0 .4em}
+#hs{color:#555;font-size:.9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav{display:flex;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;gap:.3em;border-bottom:1px solid #ccc;padding-bottom:.4em}
+nav a{padding:.3em .7em;border-radius:4px;color:#245;text-decoration:none;background:#e4e1db}
+nav a.on{background:#2a5d9f;color:#fff}nav a.dbg{margin-left:auto;background:none;color:#666}
+.grp{background:#f3f1ed;border-radius:6px;padding:.1em .8em .8em;margin:0 0 .7em}
+.grp h3{font-size:.95em;margin:.6em 0 0;color:#555}#pu h3{font-size:.95em;margin:.6em 0 .2em}
+.gf{columns:22em 2;column-gap:1.5em}.gf>label{break-inside:avoid;margin:0;padding-top:.8em}
+.sbar{position:sticky;bottom:0;background:#fff;padding:.4em 0;margin-top:.6em;border-top:1px solid #e6e3de}
+section{display:none;padding-top:.4em}section.on{display:block}
+.card{background:#fff;border-radius:6px;padding:.6em .8em;margin:.5em 0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.15em .9em;margin:0}
+dt{color:#666}dd{margin:0}
+label{display:block;margin-top:.8em;font-weight:600}
+label>select,label>span,label>input[type=color]{display:block;margin-top:.2em}
+small{display:block;color:#666;font-weight:normal}
+.note{color:#8a5a00}
+input,select,button{font:inherit}
+input[type=text],input[type=number],input[type=password],select{padding:.3em;border:1px solid #bbb;border-radius:4px;background:#fff}
+input[type=text],input[type=number],input[type=password],#f select{width:100%}
+.c{display:inline-block;margin-right:1em;font-weight:normal}
+button{margin:.3em .3em 0 0;padding:.35em .9em;border:1px solid #2a5d9f;border-radius:4px;background:#fff;color:#2a5d9f;cursor:pointer}
+button.p{background:#2a5d9f;color:#fff}button.w{border-color:#b33;color:#b33}
+button:disabled{opacity:.45;cursor:default}
+#msg{position:sticky;bottom:0;margin:1em 0 0;white-space:pre-line}
+section#settings.on~#msg{bottom:3.4em}
+#msg:not(:empty){background:#fff3d6;border:1px solid #e0c070;border-radius:4px;padding:.5em}
+#cf{background:#fff3d6;border:1px solid #e0c070;border-radius:6px;padding:.5em .8em;margin:.5em 0}
+.bad{color:#b33}
+progress{width:100%;height:1em}
+table{border-collapse:collapse;width:100%;font-size:.88em}
+td{padding:.2em .4em;border-top:1px solid #e6e3de;vertical-align:top}
+td:first-child{white-space:nowrap;color:#666}
+.dnd{display:grid;gap:.3em}.row{display:flex;gap:.4em}.row button{margin:0;padding:.2em .6em;font-size:.9em;white-space:nowrap}
+pre{white-space:pre-wrap;margin:.3em 0;font:inherit}
+</style></head><body>
+<header><h1>OpenRobert</h1><span id="hs"></span></header>
+<nav id="nav"><a href="#status" data-i="Status"></a><a href="#control" data-i="Control"></a><a href="#settings" data-i="Settings"></a><a href="#cassette" data-i="Cassette"></a><a href="#log" data-i="Log"></a><a href="#update" data-i="Update"></a><a href="#password" data-i="Password"></a><a href="/debug" class="dbg" data-i="Debug"></a></nav>
+<div id="cf" hidden></div>
+
+<section id="status"><div class="card"><dl id="st"><dt data-i="State"></dt><dd>-</dd></dl></div></section>
+
+<section id="control">
+<div class="card"><button data-c="pause" data-i="Pause"></button><button data-c="resume" data-i="Resume"></button><button data-c="cancel" class="w" data-i="Cancel"></button><button data-c="start_now" id="sn" hidden data-i="Start now"></button><button data-c="fill" id="fb" hidden data-i="Fill tank"></button><button data-c="drain" data-i="Drain"></button><button data-c="door" data-i="Door release"></button></div>
+<div id="maintwrap" hidden><h2 data-i="Maintenance"></h2><div class="card" id="maint"></div></div>
+<div id="start" hidden><h2 data-i="Start"></h2><div class="card"><div id="cyc"></div>
+<label data-i="Custom"></label><select id="cm"></select> <span data-i="min"></span> <select id="ct"></select> °C <button id="cs" class="p" data-i="Start custom"></button></div></div>
+<div id="sched" hidden><h2 data-i="Delayed start"></h2><div class="card">
+<select id="sc"></select> <select id="sm"><option value="start" data-i="Start at"></option><option value="finish" data-i="Finish at"></option></select>
+<input type="datetime-local" id="st"> <button id="sb" class="p" data-i="Schedule"></button>
+<br><small data-i="Fills the tank if needed. Cancel drops the schedule."></small></div></div>
+<p id="nostart"><small data-i="Remote start is disabled (see Settings)."></small></p>
+</section>
+
+<section id="settings"><div class="card"><form id="f"></form><div class="sbar"><button id="save" class="p" data-i="Save"></button></div></div></section>
+
+<section id="cassette"><div class="card"><dl id="ca"></dl>
+<button id="cread" data-i="Read"></button><button id="crewind" class="w" data-i="Rewind"></button></div>
+<h2 data-i="Dosing pumps"></h2><div class="card"><div id="pu"></div><small data-i="Lists time the dosing pumps take to spin down after each dose. Experimental feature mostly for observation, let me know if you had a dosing pump problem and these numbers show a difference."></small></div></section>
+
+<section id="log"><div class="card">
+<select id="lf"><option value="" data-i="All"></option><option value="esp">ESP</option><option value="stm32">STM32</option></select>
+<button id="lr" data-i="Refresh"></button><button id="lp" data-i="Newer"></button><button id="ln" data-i="Older"></button> <span id="lpg"></span>
+<table><tbody id="lt"></tbody></table></div></section>
+
+<section id="update"><div class="card" id="up">-</div>
+<div class="card"><input type="file" id="uf" accept=".bin"><button id="ub" data-i="Upload"></button><progress id="upr" max="1" value="0" hidden></progress></div></section>
+
+<section id="password"><div class="card"><small id="pws"></small>
+<input id="pw" type="password" minlength="8" maxlength="63" placeholder="new password, 8..63 characters" data-ip="new password, 8..63 characters" autocomplete="new-password">
+<button id="pwset" class="p" data-i="Set"></button><button id="pwdel" class="w" data-i="Remove"></button></div></section>
+
+<p id="msg"></p>
+<script>
+const $=i=>document.getElementById(i);
+let LANG='en',inited=false;
+const TX={"fr":{"({0})":"({0})","Add":"Ajouter","All":"Tous","Applied after reboot.":"Appliqué après redémarrage.","Available":"Disponible","Build":"Build","Cancel":"Annuler","Cancel the cycle?":"Annuler le cycle ?","Cassette":"Cassette","Check":"Vérifier","Choose a file":"Choisir un fichier","Choose a program, date and time":"Choisissez un programme, une date et une heure","Clock not set: DnD not available.":"Horloge non réglée : Ne pas déranger indisponible.","Control":"Commande","Custom":"Personnalisé","Cycle":"Cycle","Daily":"Quotidien","Debug":"Débogage","Delayed start":"Départ différé","Detergent pump":"Pompe de détergent","Done":"Terminé","Door":"Porte","Door release":"Déverrouillage de porte","Dose above 100%: Cassette may run empty early.":"Dose supérieure à 100 % : la cassette peut se vider plus tôt.","Dosing pumps":"Pompes doseuses","Drain":"Vidange","Eco":"Éco","Efficient":"Efficace","Error":"Erreur","Express":"Express","Fault":"Défaut","Fill tank":"Remplir le réservoir","Fill the tank now?":"Remplir le réservoir maintenant ?","Fills the tank if needed. Cancel drops the schedule.":"Remplit le réservoir si nécessaire. Annuler abandonne la programmation.","Finish":"Fin","Finish at":"Finir à","Flush":"Purge","From browser":"Depuis le navigateur","Fruit":"Fruits","Glass":"Verre","Install {0}":"Installer {0}","Install {0}?":"Installer {0} ?","Intensive":"Intensif","Last check":"Dernière vérification","Link":"Liaison","Lists time the dosing pumps take to spin down after each dose. Experimental feature mostly for observation, let me know if you had a dosing pump problem and these numbers show a difference.":"Indique le temps que mettent les pompes doseuses à s'arrêter après chaque dose. Fonction expérimentale surtout pour l'observation ; dites-moi si vous avez eu un problème de pompe doseuse et que ces valeurs montrent une différence.","Log":"Journal","Maintenance":"Entretien","Needs physical confirmation on the device.":"Nécessite une confirmation physique sur l'appareil.","Newer":"Plus récent","No changes":"Aucune modification","No doses recorded":"Aucune dose enregistrée","No melody":"Aucune mélodie","OK confirms, < or > rejects":"OK confirme, < ou > rejette","Older":"Plus ancien","Other":"Autre","Password":"Mot de passe","Password removed":"Mot de passe supprimé","Password set":"Mot de passe défini","Password: 8..63 characters":"Mot de passe : 8 à 63 caractères","Pause":"Pause","Phase":"Phase","Play":"Jouer","Read":"Lire","Reading…":"Lecture…","Refresh":"Actualiser","Remaining":"Restant","Remote start is disabled (see Settings).":"Le démarrage à distance est désactivé (voir Réglages).","Remove":"Supprimer","Remove the password?":"Supprimer le mot de passe ?","Requires physical confirmation":"Confirmation physique requise","Reservoir":"Réservoir","Reset":"Réinitialiser","Reset the reservoir counter?":"Réinitialiser le compteur du réservoir ?","Resume":"Reprendre","Rewind":"Rembobiner","Rewind the cassette?":"Rembobiner la cassette ?","Rinse aid pump":"Pompe de liquide de rinçage","Save":"Enregistrer","Saved":"Enregistré","Schedule":"Planifier","Scheduled":"Programmé","Set":"Définir","Settings":"Réglages","Start":"Démarrer","Start at":"Démarrer à","Start custom":"Démarrer personnalisé","Start custom {0} min, {1} °C?":"Démarrer personnalisé {0} min, {1} °C ?","Start now":"Démarrer maintenant","Start {0}?":"Démarrer {0} ?","State":"État","Status":"Statut","Tank":"Réservoir","Temperature":"Température","Time":"Heure","Time zone is UTC: is this correct?.":"Le fuseau horaire est UTC : est-ce correct ?","Update":"Mise à jour","Upload":"Envoyer","Upload failed":"Échec de l'envoi","Uploaded":"Envoyé","Uploaded. Waiting for confirmation.":"Envoyé. En attente de confirmation.","Uploading…":"Envoi…","Uptime":"Temps de fonctionnement","Version":"Version","Waiting: do not disturb":"En attente : ne pas déranger","Wi-Fi":"Wi-Fi","add descaler":"ajouter du détartrant","bath":"bain","bath_pulsed":"bain_pulsé","boot":"démarrage","by user":"par l'utilisateur","cancelling":"annulation","checking":"vérification","closed":"fermée","confirm":"confirmer","connected, {0}":"connecté, {0}","disconnected or seized":"débranchée ou bloquée","door":"porte","door open":"porte ouverte","door_dry":"Séchage porte","downloading":"téléchargement","drain":"vidange","dry":"séchage","empty":"vide","error":"erreur","fill":"remplissage","finish":"fin","full":"plein","idle":"inactif","incomplete":"incomplet","installing":"installation","min":"min","never":"jamais","new password, 8..63 characters":"nouveau mot de passe, 8 à 63 caractères","no cassette":"aucune cassette","no connection":"aucune connexion","no link":"aucune liaison","no link to power board":"aucune liaison avec la carte de puissance","none":"aucun","not connected":"non connecté","not full":"non plein","not read":"non lue","not set":"non réglé","open":"ouverte","paused":"en pause","prefill":"préremplissage","remove":"supprimer","rinse_manual":"rinçage_manuel","running":"en cours","safe mode, keys blink, OK confirms":"mode sans échec, les touches clignotent, OK confirme","set; leave empty to keep":"défini ; laissez vide pour conserver","setpoint {0} °C":"consigne {0} °C","start":"démarrage","tank not full":"réservoir non plein","unknown":"inconnu","until {0}":"jusqu'à {0}","up":"actif","user":"utilisateur","wait":"attente","waiting":"en attente","water":"eau","{0} h ":"{0} h ","{0} h {1} min":"{0} h {1} min","{0} min":"{0} min","{0} min ":"{0} min ","{0} s":"{0} s","{0} s left.":"{0} s restantes.","No password":"Aucun mot de passe","Edges":"Fronts","Last edge":"Dernier front","Pre-Rinse":"Pré-rinçage","Delicate":"Délicat","Sanitize":"Hygiène"},"de":{"({0})":"({0})","Add":"Hinzufügen","All":"Alle","Applied after reboot.":"Wird nach Neustart wirksam.","Available":"Verfügbar","Build":"Build","Cancel":"Abbrechen","Cancel the cycle?":"Programm abbrechen?","Cassette":"Kassette","Check":"Prüfen","Choose a file":"Datei wählen","Choose a program, date and time":"Programm, Datum und Zeit wählen","Clock not set: DnD not available.":"Uhr nicht gestellt: Nicht stören nicht verfügbar.","Control":"Steuerung","Custom":"Individuell","Cycle":"Programm","Daily":"Täglich","Debug":"Debug","Delayed start":"Verzögerter Start","Detergent pump":"Reinigerpumpe","Done":"Fertig","Door":"Tür","Door release":"Türöffner","Dose above 100%: Cassette may run empty early.":"Dosis über 100 %: Kassette kann früh leer werden.","Dosing pumps":"Dosierpumpen","Drain":"Abpumpen","Eco":"Eco","Efficient":"Effizient","Error":"Fehler","Express":"Express","Fault":"Fehler","Fill tank":"Tank befüllen","Fill the tank now?":"Tank jetzt befüllen?","Fills the tank if needed. Cancel drops the schedule.":"Befüllt den Tank bei Bedarf. Abbrechen verwirft die Planung.","Finish":"Ende","Finish at":"Ende um","Flush":"Spülen","From browser":"Aus dem Browser","Fruit":"Obst","Glass":"Glas","Install {0}":"{0} installieren","Install {0}?":"{0} installieren?","Intensive":"Intensiv","Last check":"Letzte Prüfung","Link":"Verbindung","Lists time the dosing pumps take to spin down after each dose. Experimental feature mostly for observation, let me know if you had a dosing pump problem and these numbers show a difference.":"Zeigt, wie lange die Dosierpumpen nach jeder Dosis zum Auslaufen brauchen. Experimentelle Funktion vor allem zur Beobachtung; melde dich, wenn du ein Problem mit einer Dosierpumpe hattest und diese Werte einen Unterschied zeigen.","Log":"Protokoll","Maintenance":"Pflege","Needs physical confirmation on the device.":"Erfordert physische Bestätigung am Gerät.","Newer":"Neuer","No changes":"Keine Änderungen","No doses recorded":"Keine Dosen aufgezeichnet","No melody":"Keine Melodie","OK confirms, < or > rejects":"OK bestätigt, < oder > lehnt ab","Older":"Älter","Other":"Sonstige","Password":"Passwort","Password removed":"Passwort entfernt","Password set":"Passwort gesetzt","Password: 8..63 characters":"Passwort: 8..63 Zeichen","Pause":"Pause","Phase":"Phase","Play":"Abspielen","Read":"Lesen","Reading…":"Wird gelesen…","Refresh":"Aktualisieren","Remaining":"Verbleibend","Remote start is disabled (see Settings).":"Fernstart ist deaktiviert (siehe Einstellungen).","Remove":"Entfernen","Remove the password?":"Passwort entfernen?","Requires physical confirmation":"Erfordert physische Bestätigung","Reservoir":"Behälter","Reset":"Zurücksetzen","Reset the reservoir counter?":"Behälterzähler zurücksetzen?","Resume":"Fortsetzen","Rewind":"Zurückspulen","Rewind the cassette?":"Kassette zurückspulen?","Rinse aid pump":"Klarspülerpumpe","Save":"Speichern","Saved":"Gespeichert","Schedule":"Planen","Scheduled":"Geplant","Set":"Setzen","Settings":"Einstellungen","Start":"Start","Start at":"Start um","Start custom":"Individuell starten","Start custom {0} min, {1} °C?":"Individuell {0} min, {1} °C starten?","Start now":"Jetzt starten","Start {0}?":"{0} starten?","State":"Zustand","Status":"Status","Tank":"Tank","Temperature":"Temperatur","Time":"Zeit","Time zone is UTC: is this correct?.":"Zeitzone ist UTC: ist das korrekt?.","Update":"Update","Upload":"Hochladen","Upload failed":"Hochladen fehlgeschlagen","Uploaded":"Hochgeladen","Uploaded. Waiting for confirmation.":"Hochgeladen. Warte auf Bestätigung.","Uploading…":"Wird hochgeladen…","Uptime":"Betriebszeit","Version":"Version","Waiting: do not disturb":"Wartet: Nicht stören","Wi-Fi":"Wi-Fi","add descaler":"Entkalker zugeben","bath":"Bad","bath_pulsed":"Bad pulsierend","boot":"Start","by user":"vom Benutzer","cancelling":"Wird abgebrochen","checking":"Wird geprüft","closed":"Geschlossen","confirm":"Bestätigen","connected, {0}":"verbunden, {0}","disconnected or seized":"getrennt oder blockiert","door":"Tür","door open":"Tür offen","door_dry":"Türtrocknung","downloading":"Wird heruntergeladen","drain":"Abpumpen","dry":"Trocknen","empty":"Leer","error":"Fehler","fill":"Befüllen","finish":"Ende","full":"Voll","idle":"Leerlauf","incomplete":"Unvollständig","installing":"Wird installiert","min":"min","never":"Nie","new password, 8..63 characters":"neues Passwort, 8..63 Zeichen","no cassette":"Keine Kassette","no connection":"Keine Verbindung","no link":"Keine Verbindung","no link to power board":"Keine Verbindung zur Leistungsplatine","none":"Keine","not connected":"Nicht verbunden","not full":"Nicht voll","not read":"Nicht gelesen","not set":"Nicht gesetzt","open":"Offen","paused":"Pausiert","prefill":"Vorbefüllen","remove":"Entfernen","rinse_manual":"Spülen manuell","running":"Läuft","safe mode, keys blink, OK confirms":"Sicherheitsmodus, Tasten blinken, OK bestätigt","set; leave empty to keep":"setzen; leer lassen zum Beibehalten","setpoint {0} °C":"Sollwert {0} °C","start":"Start","tank not full":"Tank nicht voll","unknown":"Unbekannt","until {0}":"bis {0}","up":"Aktiv","user":"Benutzer","wait":"Warten","waiting":"Wartet","water":"Wasser","{0} h ":"{0} h ","{0} h {1} min":"{0} h {1} min","{0} min":"{0} min","{0} min ":"{0} min ","{0} s":"{0} s","{0} s left.":"Noch {0} s.","No password":"Kein Passwort","Edges":"Flanken","Last edge":"Letzte Flanke","Pre-Rinse":"Vorspülen","Delicate":"Fein","Sanitize":"Hygiene"},"nl":{"({0})":"({0})","Add":"Toevoegen","All":"Alle","Applied after reboot.":"Toegepast na herstart.","Available":"Beschikbaar","Build":"Build","Cancel":"Annuleren","Cancel the cycle?":"De cyclus annuleren?","Cassette":"Cassette","Check":"Controleren","Choose a file":"Kies een bestand","Choose a program, date and time":"Kies een programma, datum en tijd","Clock not set: DnD not available.":"Klok niet ingesteld: niet storen niet beschikbaar.","Control":"Bediening","Custom":"Aangepast","Cycle":"Cyclus","Daily":"Dagelijks","Debug":"Debug","Delayed start":"Uitgestelde start","Detergent pump":"Wasmiddelpomp","Done":"Klaar","Door":"Deur","Door release":"Deurontgrendeling","Dose above 100%: Cassette may run empty early.":"Dosis boven 100%: cassette kan sneller leeg raken.","Dosing pumps":"Doseerpompen","Drain":"Aftappen","Eco":"Eco","Efficient":"Efficiënt","Error":"Fout","Express":"Snel","Fault":"Storing","Fill tank":"Tank vullen","Fill the tank now?":"Nu de tank vullen?","Fills the tank if needed. Cancel drops the schedule.":"Vult de tank indien nodig. Annuleren verwijdert de planning.","Finish":"Klaar","Finish at":"Klaar om","Flush":"Spoelen","From browser":"Vanuit browser","Fruit":"Fruit","Glass":"Glas","Install {0}":"Installeer {0}","Install {0}?":"{0} installeren?","Intensive":"Intensief","Last check":"Laatste controle","Link":"Verbinding","Lists time the dosing pumps take to spin down after each dose. Experimental feature mostly for observation, let me know if you had a dosing pump problem and these numbers show a difference.":"Geeft de tijd weer die de doseerpompen nodig hebben om uit te lopen na elke dosis. Experimentele functie vooral voor observatie; laat het weten als u een probleem met een doseerpomp had en deze waarden een verschil laten zien.","Log":"Logboek","Maintenance":"Onderhoud","Needs physical confirmation on the device.":"Vereist fysieke bevestiging op het apparaat.","Newer":"Nieuwer","No changes":"Geen wijzigingen","No doses recorded":"Geen doses geregistreerd","No melody":"Geen melodie","OK confirms, < or > rejects":"OK bevestigt, < of > weigert","Older":"Ouder","Other":"Overig","Password":"Wachtwoord","Password removed":"Wachtwoord verwijderd","Password set":"Wachtwoord ingesteld","Password: 8..63 characters":"Wachtwoord: 8..63 tekens","Pause":"Pauzeren","Phase":"Fase","Play":"Afspelen","Read":"Lezen","Reading…":"Lezen…","Refresh":"Vernieuwen","Remaining":"Resterend","Remote start is disabled (see Settings).":"Starten op afstand is uitgeschakeld (zie Instellingen).","Remove":"Verwijderen","Remove the password?":"Het wachtwoord verwijderen?","Requires physical confirmation":"Vereist fysieke bevestiging","Reservoir":"Reservoir","Reset":"Reset","Reset the reservoir counter?":"De reservoirteller resetten?","Resume":"Hervatten","Rewind":"Terugspoelen","Rewind the cassette?":"De cassette terugspoelen?","Rinse aid pump":"Glansspoelpomp","Save":"Opslaan","Saved":"Opgeslagen","Schedule":"Inplannen","Scheduled":"Ingepland","Set":"Instellen","Settings":"Instellingen","Start":"Start","Start at":"Start om","Start custom":"Aangepast starten","Start custom {0} min, {1} °C?":"Aangepast starten {0} min, {1} °C?","Start now":"Nu starten","Start {0}?":"{0} starten?","State":"Toestand","Status":"Status","Tank":"Tank","Temperature":"Temperatuur","Time":"Tijd","Time zone is UTC: is this correct?.":"Tijdzone is UTC: is dit correct?.","Update":"Bijwerken","Upload":"Uploaden","Upload failed":"Uploaden mislukt","Uploaded":"Geüpload","Uploaded. Waiting for confirmation.":"Geüpload. Wacht op bevestiging.","Uploading…":"Uploaden…","Uptime":"Uptime","Version":"Versie","Waiting: do not disturb":"Wachten: niet storen","Wi-Fi":"Wi-Fi","add descaler":"ontkalker toevoegen","bath":"bad","bath_pulsed":"Bad gepulseerd","boot":"Opstart","by user":"door gebruiker","cancelling":"annuleren","checking":"controleren","closed":"gesloten","confirm":"bevestigen","connected, {0}":"verbonden, {0}","disconnected or seized":"losgekoppeld of vastgelopen","door":"deur","door open":"deur open","door_dry":"Deurdroging","downloading":"downloaden","drain":"aftappen","dry":"drogen","empty":"leeg","error":"fout","fill":"vullen","finish":"klaar","full":"vol","idle":"Inactief","incomplete":"onvolledig","installing":"installeren","min":"min","never":"nooit","new password, 8..63 characters":"nieuw wachtwoord, 8..63 tekens","no cassette":"geen cassette","no connection":"geen verbinding","no link":"geen verbinding","no link to power board":"geen verbinding met voedingskaart","none":"geen","not connected":"niet verbonden","not full":"niet vol","not read":"niet gelezen","not set":"niet ingesteld","open":"open","paused":"gepauzeerd","prefill":"voorvullen","remove":"verwijderen","rinse_manual":"Handmatig spoelen","running":"actief","safe mode, keys blink, OK confirms":"veilige modus, toetsen knipperen, OK bevestigt","set; leave empty to keep":"ingesteld; leeg laten om te behouden","setpoint {0} °C":"setpoint {0} °C","start":"starten","tank not full":"tank niet vol","unknown":"onbekend","until {0}":"tot {0}","up":"Actief","user":"gebruiker","wait":"wachten","waiting":"wachten","water":"water","{0} h ":"{0} u ","{0} h {1} min":"{0} u {1} min","{0} min":"{0} min","{0} min ":"{0} min ","{0} s":"{0} s","{0} s left.":"nog {0} s.","No password":"Geen wachtwoord","Edges":"Flanken","Last edge":"Laatste flank","Pre-Rinse":"Voorspoelen","Delicate":"Delicaat","Sanitize":"Hygiëne"},"es":{"({0})":"({0})","Add":"Añadir","All":"Todo","Applied after reboot.":"Se aplica tras reiniciar.","Available":"Disponible","Build":"Compilación","Cancel":"Cancelar","Cancel the cycle?":"¿Cancelar el ciclo?","Cassette":"Cartucho","Check":"Comprobar","Choose a file":"Elija un archivo","Choose a program, date and time":"Elija un programa, fecha y hora","Clock not set: DnD not available.":"Reloj no configurado: No molestar no disponible.","Control":"Control","Custom":"Personalizado","Cycle":"Ciclo","Daily":"Diario","Debug":"Depuración","Delayed start":"Inicio diferido","Detergent pump":"Bomba de detergente","Done":"Hecho","Door":"Puerta","Door release":"Apertura de puerta","Dose above 100%: Cassette may run empty early.":"Dosis superior al 100 %: el cartucho puede vaciarse antes.","Dosing pumps":"Bombas dosificadoras","Drain":"Desaguar","Eco":"Eco","Efficient":"Eficiente","Error":"Error","Express":"Exprés","Fault":"Fallo","Fill tank":"Llenar depósito","Fill the tank now?":"¿Llenar el depósito ahora?","Fills the tank if needed. Cancel drops the schedule.":"Llena el depósito si es necesario. Cancelar descarta la programación.","Finish":"Fin","Finish at":"Terminar a las","Flush":"Aclarado","From browser":"Desde el navegador","Fruit":"Fruta","Glass":"Cristal","Install {0}":"Instalar {0}","Install {0}?":"¿Instalar {0}?","Intensive":"Intensivo","Last check":"Última comprobación","Link":"Enlace","Lists time the dosing pumps take to spin down after each dose. Experimental feature mostly for observation, let me know if you had a dosing pump problem and these numbers show a difference.":"Muestra el tiempo que tardan las bombas dosificadoras en detenerse tras cada dosis. Función experimental principalmente para observación; avíseme si tuvo un problema con una bomba dosificadora y estos valores muestran una diferencia.","Log":"Registro","Maintenance":"Mantenimiento","Needs physical confirmation on the device.":"Requiere confirmación física en el dispositivo.","Newer":"Más reciente","No changes":"Sin cambios","No doses recorded":"Sin dosis registradas","No melody":"Sin melodía","OK confirms, < or > rejects":"OK confirma, < o > rechaza","Older":"Más antiguo","Other":"Otro","Password":"Contraseña","Password removed":"Contraseña eliminada","Password set":"Contraseña establecida","Password: 8..63 characters":"Contraseña: 8..63 caracteres","Pause":"Pausar","Phase":"Fase","Play":"Reproducir","Read":"Leer","Reading…":"Leyendo…","Refresh":"Actualizar","Remaining":"Restante","Remote start is disabled (see Settings).":"El inicio remoto está desactivado (ver Ajustes).","Remove":"Eliminar","Remove the password?":"¿Eliminar la contraseña?","Requires physical confirmation":"Requiere confirmación física","Reservoir":"Depósito","Reset":"Restablecer","Reset the reservoir counter?":"¿Restablecer el contador del depósito?","Resume":"Reanudar","Rewind":"Rebobinar","Rewind the cassette?":"¿Rebobinar el cartucho?","Rinse aid pump":"Bomba de abrillantador","Save":"Guardar","Saved":"Guardado","Schedule":"Programar","Scheduled":"Programado","Set":"Establecer","Settings":"Ajustes","Start":"Iniciar","Start at":"Iniciar a las","Start custom":"Iniciar personalizado","Start custom {0} min, {1} °C?":"¿Iniciar personalizado de {0} min, {1} °C?","Start now":"Iniciar ahora","Start {0}?":"¿Iniciar {0}?","State":"Estado","Status":"Estado","Tank":"Depósito","Temperature":"Temperatura","Time":"Hora","Time zone is UTC: is this correct?.":"La zona horaria es UTC: ¿es correcto?.","Update":"Actualizar","Upload":"Subir","Upload failed":"Error al subir","Uploaded":"Subido","Uploaded. Waiting for confirmation.":"Subido. Esperando confirmación.","Uploading…":"Subiendo…","Uptime":"Tiempo activo","Version":"Versión","Waiting: do not disturb":"En espera: no molestar","Wi-Fi":"Wi-Fi","add descaler":"añadir descalcificador","bath":"baño","bath_pulsed":"Baño pulsante","boot":"arranque","by user":"por el usuario","cancelling":"cancelando","checking":"comprobando","closed":"cerrada","confirm":"confirmar","connected, {0}":"conectado, {0}","disconnected or seized":"desconectada o agarrotada","door":"puerta","door open":"puerta abierta","door_dry":"Secado puerta","downloading":"descargando","drain":"desagüe","dry":"secado","empty":"vacío","error":"error","fill":"llenado","finish":"fin","full":"lleno","idle":"Inactivo","incomplete":"incompleto","installing":"instalando","min":"min","never":"nunca","new password, 8..63 characters":"nueva contraseña, 8..63 caracteres","no cassette":"sin cartucho","no connection":"sin conexión","no link":"sin enlace","no link to power board":"sin enlace con la placa de potencia","none":"ninguno","not connected":"sin conexión","not full":"no lleno","not read":"no leído","not set":"no configurado","open":"abierta","paused":"en pausa","prefill":"prellenado","remove":"eliminar","rinse_manual":"Aclarado manual","running":"en marcha","safe mode, keys blink, OK confirms":"modo seguro, las teclas parpadean, OK confirma","set; leave empty to keep":"establecer; déjelo vacío para conservar","setpoint {0} °C":"consigna {0} °C","start":"inicio","tank not full":"depósito no lleno","unknown":"desconocido","until {0}":"hasta {0}","up":"Activo","user":"usuario","wait":"espera","waiting":"esperando","water":"agua","{0} h ":"{0} h ","{0} h {1} min":"{0} h {1} min","{0} min":"{0} min","{0} min ":"{0} min ","{0} s":"{0} s","{0} s left.":"faltan {0} s.","No password":"Sin contraseña","Edges":"Flancos","Last edge":"Último flanco","Pre-Rinse":"Preescolado","Delicate":"Delicado","Sanitize":"Higiene"},"it":{"({0})":"({0})","Add":"Aggiungi","All":"Tutti","Applied after reboot.":"Applicato dopo il riavvio.","Available":"Disponibile","Build":"Build","Cancel":"Annulla","Cancel the cycle?":"Annullare il ciclo?","Cassette":"Cassetta","Check":"Controlla","Choose a file":"Scegli un file","Choose a program, date and time":"Scegli un programma, data e ora","Clock not set: DnD not available.":"Orologio non impostato: Non disturbare non disponibile.","Control":"Controllo","Custom":"Personalizzato","Cycle":"Ciclo","Daily":"Quotidiano","Debug":"Debug","Delayed start":"Avvio ritardato","Detergent pump":"Pompa detersivo","Done":"Fatto","Door":"Sportello","Door release":"Sblocco sportello","Dose above 100%: Cassette may run empty early.":"Dose sopra il 100%: la cassetta potrebbe esaurirsi prima.","Dosing pumps":"Pompe dosatrici","Drain":"Scarica","Eco":"Eco","Efficient":"Efficiente","Error":"Errore","Express":"Express","Fault":"Guasto","Fill tank":"Riempi serbatoio","Fill the tank now?":"Riempire il serbatoio ora?","Fills the tank if needed. Cancel drops the schedule.":"Riempie il serbatoio se necessario. Annulla elimina la pianificazione.","Finish":"Fine","Finish at":"Fine alle","Flush":"Svuotamento","From browser":"Dal browser","Fruit":"Frutta","Glass":"Vetro","Install {0}":"Installa {0}","Install {0}?":"Installare {0}?","Intensive":"Intensivo","Last check":"Ultimo controllo","Link":"Collegamento","Lists time the dosing pumps take to spin down after each dose. Experimental feature mostly for observation, let me know if you had a dosing pump problem and these numbers show a difference.":"Elenca il tempo che le pompe dosatrici impiegano a fermarsi dopo ogni dose. Funzione sperimentale soprattutto per osservazione, fammi sapere se hai avuto un problema con una pompa dosatrice e questi numeri mostrano una differenza.","Log":"Log","Maintenance":"Manutenzione","Needs physical confirmation on the device.":"Richiede conferma fisica sul dispositivo.","Newer":"Più recente","No changes":"Nessuna modifica","No doses recorded":"Nessuna dose registrata","No melody":"Nessuna melodia","OK confirms, < or > rejects":"OK conferma, < o > rifiuta","Older":"Più vecchio","Other":"Altro","Password":"Password","Password removed":"Password rimossa","Password set":"Password impostata","Password: 8..63 characters":"Password: 8..63 caratteri","Pause":"Pausa","Phase":"Fase","Play":"Riproduci","Read":"Leggi","Reading…":"Lettura…","Refresh":"Aggiorna","Remaining":"Rimanente","Remote start is disabled (see Settings).":"L'avvio remoto è disattivato (vedi Impostazioni).","Remove":"Rimuovi","Remove the password?":"Rimuovere la password?","Requires physical confirmation":"Richiede conferma fisica","Reservoir":"Serbatoio","Reset":"Reset","Reset the reservoir counter?":"Reimpostare il contatore del serbatoio?","Resume":"Riprendi","Rewind":"Riavvolgi","Rewind the cassette?":"Riavvolgere la cassetta?","Rinse aid pump":"Pompa brillantante","Save":"Salva","Saved":"Salvato","Schedule":"Pianifica","Scheduled":"Pianificato","Set":"Imposta","Settings":"Impostazioni","Start":"Avvio","Start at":"Avvia alle","Start custom":"Avvia personalizzato","Start custom {0} min, {1} °C?":"Avviare personalizzato {0} min, {1} °C?","Start now":"Avvia ora","Start {0}?":"Avviare {0}?","State":"Stato","Status":"Stato","Tank":"Serbatoio","Temperature":"Temperatura","Time":"Ora","Time zone is UTC: is this correct?.":"Il fuso orario è UTC: è corretto?","Update":"Aggiorna","Upload":"Carica","Upload failed":"Caricamento fallito","Uploaded":"Caricato","Uploaded. Waiting for confirmation.":"Caricato. In attesa di conferma.","Uploading…":"Caricamento…","Uptime":"Tempo di attività","Version":"Versione","Waiting: do not disturb":"In attesa: non disturbare","Wi-Fi":"Wi-Fi","add descaler":"aggiungi anticalcare","bath":"bagno","bath_pulsed":"bagno pulsato","boot":"avvio","by user":"dall'utente","cancelling":"annullamento","checking":"verifica","closed":"chiuso","confirm":"conferma","connected, {0}":"connesso, {0}","disconnected or seized":"scollegata o bloccata","door":"sportello","door open":"sportello aperto","door_dry":"asciugatura sportello","downloading":"download","drain":"scarico","dry":"asciugatura","empty":"vuoto","error":"errore","fill":"riempimento","finish":"fine","full":"pieno","idle":"Inattivo","incomplete":"incompleto","installing":"installazione","min":"min","never":"mai","new password, 8..63 characters":"nuova password, 8..63 caratteri","no cassette":"nessuna cassetta","no connection":"nessuna connessione","no link":"nessun collegamento","no link to power board":"nessun collegamento alla scheda di potenza","none":"nessuno","not connected":"non connesso","not full":"non pieno","not read":"non letto","not set":"non impostato","open":"aperto","paused":"in pausa","prefill":"preriempimento","remove":"rimuovi","rinse_manual":"risciacquo manuale","running":"in funzione","safe mode, keys blink, OK confirms":"modalità sicura, tasti lampeggianti, OK conferma","set; leave empty to keep":"imposta; lascia vuoto per mantenere","setpoint {0} °C":"setpoint {0} °C","start":"avvio","tank not full":"serbatoio non pieno","unknown":"sconosciuto","until {0}":"fino a {0}","up":"Attivo","user":"utente","wait":"attesa","waiting":"in attesa","water":"acqua","{0} h ":"{0} h ","{0} h {1} min":"{0} h {1} min","{0} min":"{0} min","{0} min ":"{0} min ","{0} s":"{0} s","{0} s left.":"{0} s rimanenti.","No password":"Nessuna password","Edges":"Fronti","Last edge":"Ultimo fronte","Pre-Rinse":"Prelavaggio","Delicate":"Delicato","Sanitize":"Igiene"}};
+function T(s){return LANG!='en'&&TX[LANG]&&TX[LANG][s]!==undefined?TX[LANG][s]:s}
+function TF(s,...a){let t=T(s);a.forEach((v,i)=>t=t.split('{'+i+'}').join(v));return t}
+function applyLang(){
+ document.documentElement.lang=LANG;
+ document.querySelectorAll('[data-i]').forEach(e=>e.textContent=T(e.dataset.i));
+ document.querySelectorAll('[data-ip]').forEach(e=>e.placeholder=T(e.dataset.ip));
+}
+const RUN=['prefill','running','paused','cancelling'];
+const PAUSE={user:'by user',door:'door open',water:'tank not full',rinse_manual:'add descaler'};
+let S=[],ST={},LOG=[],lpage=0,timer,RES;
+function api(p,b){
+ const o=b===undefined?{signal:AbortSignal.timeout(5000)}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)};
+ return fetch('/api/'+p,o).then(r=>r.json().catch(()=>({})).then(j=>(j._s=r.status,j)));
+}
+function msg(t){$('msg').textContent=t||''}
+function el(t,a,...c){const e=document.createElement(t);Object.assign(e,a||{});e.append(...c);return e}
+function opt(s,v,t){s.add(el('option',{value:v,text:t==null?v:t}))}
+function dl(id,rows){$(id).replaceChildren(...rows.filter(r=>r).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)]))}
+function hm(s){s=Math.round(s/60);return s>=60?TF('{0} h {1} min',Math.floor(s/60),s%60):TF('{0} min',s)}
+function hms(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h?TF('{0} h ',h):'')+TF('{0} min ',m)+TF('{0} s',s%60)}
+function err(r){return (r.error||r.result||'HTTP '+r._s)+(r.link&&r.link!='OK'?': '+r.link:'')+(r.cassette?': '+r.cassette:'')}
+
+/* ---- tabs ---- */
+function tab(){
+ const h=location.hash.slice(1)||'status';
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==h));
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash=='#'+h));
+ if(h=='log'&&!LOG.length)logLoad();
+ if(h=='cassette')cart();
+ if(h=='update')upd();
+}
+window.onhashchange=tab;
+
+/* ---- status ---- */
+function resTxt(r){return r.count+(r.full?'/'+r.full:'')}
+function cassTxt(c){return c?(c.present?c.type+' '+c.count+(c.full?'/'+c.full:''):T('no cassette')):T('not read')}
+function status(){
+ clearTimeout(timer);
+ api('status').then(s=>{
+  ST=s;
+  if(s.language&&s.language!=LANG){LANG=TX[s.language]?s.language:'en';applyLang();if(inited){load();tab()}}
+  if(!inited){inited=true;load();tab()}
+  const run=RUN.includes(s.state),wait=s.state=='waiting';
+  const stt=T(s.state),pht=s.phase+' '+T(s.phase_type);
+  dl('st',[
+   [T('State'),stt+(s.pause?' ('+T(PAUSE[s.pause]||s.pause)+')':'')+(wait&&s.start?' '+TF('until {0}',s.start):'')],
+   s.recipe&&[T('Cycle'),T(s.recipe)],
+   s.phase_type&&[T('Phase'),pht+' '+hm(s.phase_elapsed)+' / '+hm(s.phase_total)],
+   s.phase_type&&[T('Remaining'),hm(s.remaining)],
+   s.finish&&[T('Finish'),s.finish],
+   s.temp!==undefined&&[T('Temperature'),(s.temp==null?'-':s.temp.toFixed(1)+' °C')+(s.setpoint?', '+TF('setpoint {0} °C',s.setpoint):'')],
+   s.door_open!==undefined&&[T('Door'),s.door_open?T('open'):T('closed')],
+   s.tank_full!==undefined&&[T('Tank'),s.tank_full?T('full'):T('not full')],
+   s.reservoir?[T('Reservoir'),resTxt(s.reservoir)]:[T('Cassette'),cassTxt(s.cassette)],
+   s.pump_warning&&s.pump_warning.length&&[T('Dosing pumps'),el('span',{className:'note'},s.pump_warning.map(pname).join(', ')+': '+T('disconnected or seized'))],
+   [T('Fault'),s.fault?el('span',{className:'bad'},'0x'+s.fault.toString(16)):T('none')],
+   [T('Link'),s.link?T('up'):el('span',{className:'bad'},T('no link to power board'))],
+   [T('Wi-Fi'),s.wifi?TF('connected, {0}',s.ip):T('not connected')],
+   [T('Time'),s.time||T('not set')],
+   [T('Build'),s.build],
+   [T('Uptime'),hms(s.uptime)]]);
+  $('hs').textContent=stt+(s.recipe?' · '+T(s.recipe)+(wait?s.start?' · '+s.start:'':' · '+hm(s.remaining)):'')+(s.link?'':' · '+T('no link'));
+  $('sn').hidden=!wait||!s.remote_start;
+  $('fb').hidden=!s.supply;
+  $('start').hidden=!s.remote_start;$('nostart').hidden=s.remote_start;
+  $('sched').hidden=!s.remote_start;$('sb').disabled=!(s.state=='idle'&&s.time);
+  $('pws').textContent=T(s.password_set?'Password set':'No password');
+  $('pwdel').hidden=!s.password_set;
+  timer=setTimeout(status,run?2000:10000);
+  confirmPoll();
+ }).catch(()=>{$('hs').textContent=T('no connection');timer=setTimeout(status,10000)});
+}
+let cfTimer,cfType=null;
+function confirmPoll(){
+ clearTimeout(cfTimer);
+ api('confirm').then(c=>{
+  $('cf').hidden=!c.type;
+  if(c.type)$('cf').textContent=T('Requires physical confirmation')+' ('+c.type+(c.detail?': '+c.detail:'')+'): '+T(c.safe_mode?'safe mode, keys blink, OK confirms':'OK confirms, < or > rejects')+'. '+TF('{0} s left.',c.remaining_s|0);
+  if(cfType&&!c.type){msg('');status();if(cfType=='setting')load();else upd()}
+  cfType=c.type;
+  if(c.type)cfTimer=setTimeout(confirmPoll,1000);
+ }).catch(()=>{if(cfType)cfTimer=setTimeout(confirmPoll,3000)});
+}
+function run(p,b){return api(p,b||{}).then(r=>{msg(r.ok?r.result=='waiting'?T('Waiting: do not disturb'):T('Done'):err(r));status();return r})}
+
+/* ---- control ---- */
+function cycles(s){
+ const d=$('cyc'),h=s.value.split(',');d.textContent='';
+ s.names.forEach((n,i)=>{if(n=='custom'||h.includes(n))return;
+  d.append(el('button',{className:'p',textContent:s.labels[i],title:s.descs&&s.descs[i]||'',onclick:()=>confirm(TF('Start {0}?',s.labels[i]))&&run('start',{cycle:n})}))});
+}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c=='fill'){if(confirm(T('Fill the tank now?')))run(c);return}if(c!='cancel'||confirm(T('Cancel the cycle?')))run(c)});
+function schedCycles(s){
+ const d=$('sc'),h=s.value.split(',');d.textContent='';
+ s.names.forEach((n,i)=>{if(n=='custom'||h.includes(n))return;opt(d,n,s.labels[i])});
+}
+function maint(s){
+ const d=$('maint'),ks=s.maint_names||[],ls=s.maint_labels||[],ds=s.maint_descs||[];
+ d.textContent='';$('maintwrap').hidden=!ks.length;
+ ks.forEach((k,i)=>{d.append(el('button',{className:'p',textContent:ls[i],title:ds[i]||'',
+  onclick:()=>confirm(TF('Start {0}?',ls[i]))&&run(k=='drain'?'drain':'start',k=='drain'?undefined:{cycle:k})}))});
+}
+$('sb').onclick=()=>{
+ const d=$('st').value,b={cycle:$('sc').value};
+ if(!d||!b.cycle){msg(T('Choose a program, date and time'));return}
+ b[$('sm').value=='start'?'start_unix':'finish_unix']=Math.floor(new Date(d).getTime()/1000);
+ api('schedule',b).then(r=>{msg(r.ok?T('Scheduled')+(r.start?' · '+T('start')+' '+r.start+(r.finish?' · '+T('finish')+' '+r.finish:''):''):err(r));status()});
+};
+[15,20,25,30,40,50,60,70,80,100,120].forEach(v=>opt($('cm'),v));
+[30,40,50,60,70].forEach(v=>opt($('ct'),v));
+$('cm').value=60;$('ct').value=50;
+$('cs').onclick=()=>confirm(TF('Start custom {0} min, {1} °C?',$('cm').value,$('ct').value))&&run('start',{cycle:'custom',minutes:+$('cm').value,temp:+$('ct').value});
+
+/* ---- settings ---- */
+function field(s){
+ const ro=!s.flags.includes('remote');let e;
+ if(s.flags.includes('secret')){
+  e=el('span');const set=s.value!='',i=el('input',{type:'password',placeholder:set?T('set; leave empty to keep'):T('not set'),maxLength:s.max,autocomplete:'new-password'});
+  i.dataset.s=1;e.append(i);
+  if(set&&!s.min)e.append(el('label',{className:'c'},el('input',{type:'checkbox'}),' '+T('remove')));
+ }else if(s.type=='bool'||s.type=='enum'){e=el('select');(s.names||['off','on']).forEach((v,i)=>opt(e,v,s.labels&&s.labels[i]));e.value=s.value}
+ else if(s.type=='mask'){e=el('span');const h=s.value.split(',');s.names.forEach((n,i)=>{
+  const c=el('input',{type:'checkbox',checked:!h.includes(n),disabled:ro});c.dataset.k=n;
+  e.append(el('label',{className:'c'},c,' '+s.labels[i]))})}
+ else if(s.name=='led_colour')e=el('input',{type:'color',value:s.value});
+ else if(s.name=='dnd'){e=el('span',{className:'dnd'});
+  e.add=v=>{const t=v.split('-'),r=el('span',{className:'row'},el('input',{type:'time',value:t[0]}),el('input',{type:'time',value:t[1]||''}));
+   r.append(el('button',{type:'button',textContent:T('Remove'),disabled:ro,onclick:()=>{r.remove();e.dispatchEvent(new Event('input'))}}));e.append(r)};
+  if(s.value)s.value.split(',').forEach(e.add);
+  Object.defineProperty(e,'value',{get:()=>[...e.children].map(r=>[...r.querySelectorAll('input')].map(i=>i.value).join('-')).join(',')})}
+ else e=el('input',s.type=='uint'?{type:'number',min:s.min,max:s.max,value:s.value}:{type:'text',maxLength:s.max,value:s.value});
+ e.querySelectorAll('input').forEach(i=>i.disabled=ro);
+ e.disabled=ro;e.dataset.n=s.name;return e;
+}
+/* undefined: unchanged, not posted */
+function cur(e,s){
+ if(s.flags.includes('secret')){const c=e.querySelector('[type=checkbox]');if(c&&c.checked)return '';const v=e.querySelector('input').value;return v?v:undefined}
+ if(s.type!='mask')return e.value==s.value?undefined:e.value;
+ const m=[];e.querySelectorAll('input').forEach(c=>{if(!c.checked)m.push(c.dataset.k)});
+ return m.join(',')==s.value?undefined:m.join(',');
+}
+const EXTRA={tz:['From browser',e=>e.value=tzPosix()],dnd:['Add',e=>{if(e.children.length<4){e.add('22:00-07:00');e.dispatchEvent(new Event('input'))}}]};
+['fill','start','finish','fault','attention'].forEach(m=>EXTRA[m+'_melody']=['Play',
+ e=>e.value=='off'?msg(T('No melody')):api('sound',{melody:e.value||m}).then(r=>msg(r._s==200?'':err(r)))]);
+const OVER='Dose above 100%: Cassette may run empty early.',
+ WARN={detergent_percent:v=>+v>100&&T(OVER),rinse_aid_percent:v=>+v>100&&T(OVER),
+  dnd:v=>v&&(ST.api&&!ST.time?T('Clock not set: DnD not available.'):$('f').querySelector('[data-n=tz]').value=='UTC0'&&T('Time zone is UTC: is this correct?.'))};
+function load(){api('settings').then(l=>{
+ S=l;const f=$('f'),G={};f.textContent='';
+ const grp=n=>G[n]||(f.append(el('div',{className:'grp'},el('h3',{},n||T('Other')),G[n]=el('div',{className:'gf'}))),G[n]);
+ l.forEach(s=>{const e=field(s),x=EXTRA[s.name],lb=el('label',{},s.label,!x?e:
+   el('span',{className:'row'},e,el('button',{type:'button',textContent:T(x[0]),disabled:e.disabled,onclick:()=>x[1](e)})));
+  const h=[s.hint,s.flags.includes('boot')&&T('Applied after reboot.')].filter(x=>x).join(' ');
+  if(h)lb.append(el('small',{},h));
+  const w=WARN[s.name];
+  if(w){const n=el('small',{className:'note'}),u=()=>n.textContent=w(e.value)||'';e.addEventListener('input',u);u();lb.append(n)}
+  if(s.name=='dnd')lb.onclick=v=>v.target.matches('input,button')||v.preventDefault();
+  grp(s.group).append(lb);s._l=lb;
+  if(s.name=='hidden_cycles'){cycles(s);schedCycles(s);maint(s)}});
+ const q=n=>f.querySelector('[data-n="'+n+'"]'),vis=()=>l.forEach(s=>{if(s.when)s._l.style.display=q(s.when).value=='on'?'':'none'});
+ l.forEach(s=>{if(s.when)q(s.when).onchange=vis});vis();
+})}
+$('save').onclick=()=>{
+ const b={};
+ S.forEach(s=>{const e=$('f').querySelector('[data-n="'+s.name+'"]');if(e&&!e.disabled){const v=cur(e,s);if(v!==undefined)b[s.name]=v}});
+ if(!Object.keys(b).length){msg(T('No changes'));return}
+ api('settings',b).then(r=>{
+  const k=Object.keys(r).filter(k=>k[0]!='_'&&r[k]!='OK');
+  msg(k.map(k=>k+': '+r[k]).join('\n')||T('Saved'));load();confirmPoll();if('language' in b)setTimeout(()=>location.reload(),400)});
+};
+$('f').onsubmit=e=>e.preventDefault();
+/* POSIX TZ of the browser zone from this year's transitions; 15 min steps for zones like Chatham (transitions at :45) */
+function tzPosix(){
+ const y=new Date().getFullYear(),o=t=>new Date(t).getTimezoneOffset(),H=36e5,
+  a=o(Date.UTC(y,0,1)),b=o(Date.UTC(y,6,1)),std=Math.max(a,b),dst=Math.min(a,b),r={},
+  hm=m=>(m<0?'-':'')+Math.floor(Math.abs(m)/60)+(m%60?':'+String(Math.abs(m)%60).padStart(2,'0'):'');
+ for(let t=Date.UTC(y,0,1)+std*6e4;std!=dst&&t<Date.UTC(y+1,0,1);t+=24*H){
+  if(o(t+24*H)==o(t))continue;
+  let T=t+H;while(o(T)==o(t))T+=H;while(o(T-9e5)!=o(t))T-=9e5;
+  const l=new Date(T-o(t)*6e4),d=l.getUTCDate(),n=new Date(Date.UTC(l.getUTCFullYear(),l.getUTCMonth()+1,0)).getUTCDate();
+  r[o(T)==dst?'s':'e']=',M'+(l.getUTCMonth()+1)+'.'+(d+7>n?5:Math.ceil(d/7))+'.'+l.getUTCDay()+'/'+hm(l.getUTCHours()*60+l.getUTCMinutes());
+ }
+ return r.s&&r.e?'STD'+hm(std)+'DST'+(dst==std-60?'':hm(dst))+r.s+r.e:'STD'+hm(o(Date.now()));
+}
+
+/* ---- cassette ---- */
+function cartShow(c){
+ const r=c.reservoir;$('cread').style.display=r?'none':'';$('crewind').textContent=r?T('Reset'):T('Rewind');
+ dl('ca',[r?[T('Reservoir'),resTxt(r)]:[T('Cassette'),c.present===undefined?T('not read'):cassTxt(c)]])}
+function pname(n){return T(n=='detergent'?'Detergent pump':'Rinse aid pump')}
+function pumpRow(d){
+ return el('tr',{},el('td',{},d.unix?new Date(d.unix*1000).toLocaleString():'-'),
+  el('td',{className:d.edges||d.incomplete?'':'bad'},d.edges+(d.incomplete?' '+TF('({0})',T('incomplete')):'')),
+  el('td',{},d.last_ms?d.last_ms.toFixed(1)+' ms':'-'));
+}
+function pumpCard(p){
+ const head=el('tr',{},...['Time','Edges','Last edge'].map(h=>el('td',{},T(h))));
+ return el('div',{},el('h3',{},pname(p.name),p.warning?el('span',{className:'note'},' · '+T('disconnected or seized')):''),
+  p.doses.length?el('table',{},el('tbody',{},head,...p.doses.map(pumpRow))):el('small',{},T('No doses recorded')));
+}
+function pumps(){api('pumps').then(r=>$('pu').replaceChildren(...r.pumps.map(pumpCard)))}
+function cart(){pumps();api('cassette').then(c=>{RES=c.reservoir;cartShow(c)})}
+$('cread').onclick=()=>{msg(T('Reading…'));api('cassette?read=1').then(c=>{if(c.ok){cartShow(c);msg('')}else msg(err(c))})};
+$('crewind').onclick=()=>confirm(T(RES?'Reset the reservoir counter?':'Rewind the cassette?'))&&run('cassette/rewind').then(r=>r.ok&&cart());
+
+/* ---- log ---- */
+const LPP=25;
+function ltime(r){
+ if(r.unix)return new Date(r.unix*1000).toLocaleString();
+ return T('boot')+' '+r.boot+' +'+hms(r.up_ms/1000);
+}
+function logShow(){
+ const f=$('lf').value,l=LOG.filter(r=>!f||(f=='esp'?r.src=='esp':r.src!='esp')).reverse();
+ const pages=Math.max(1,Math.ceil(l.length/LPP));lpage=Math.min(lpage,pages-1);
+ $('lt').replaceChildren(...l.slice(lpage*LPP,(lpage+1)*LPP).map(r=>el('tr',{},el('td',{},ltime(r)),el('td',{},r.src),el('td',{},r.text))));
+ $('lpg').textContent=(lpage+1)+' / '+pages+' ('+l.length+')';
+ $('lp').disabled=!lpage;$('ln').disabled=lpage>=pages-1;
+}
+function logLoad(){api('log?n=200').then(l=>{LOG=Array.isArray(l)?l:[];logShow()})}
+$('lr').onclick=()=>{lpage=0;logLoad()};
+$('lf').onchange=()=>{lpage=0;logShow()};
+$('lp').onclick=()=>{lpage--;logShow()};
+$('ln').onclick=()=>{lpage++;logShow()};
+
+/* ---- update ---- */
+let utimer,ubuild;
+function upd(){
+ clearTimeout(utimer);
+ api('update').then(u=>{
+  const k=u.build&&u.version+u.build+u.dirty;
+  if(ubuild&&k&&k!=ubuild){location.reload();return}
+  ubuild=k||ubuild;
+  const d=$('up');
+  const a=u.available,busy=['checking','downloading','installing'].includes(u.state),idle=u.state=='idle'||u.state=='error';
+  const rows=[[T('Version'),u.version+(u.dirty?'-dirty':'')],[T('Build'),u.build],[T('State'),T(u.state)+(u.state=='downloading'?' '+(u.progress|0)+' %':'')],
+   u.error&&[T('Error'),el('span',{className:'bad'},u.error)],
+   [T('Last check'),u.last_check?new Date(u.last_check*1000).toLocaleString():T('never')],
+   [T('Available'),a?a.version+(a.size?' ('+Math.round(a.size/1024)+' KB)':''):T('none')]];
+  const g=el('dl');d.replaceChildren(g);
+  g.replaceChildren(...rows.filter(r=>r).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)]));
+  if(a&&a.notes)d.append(el('pre',{},a.notes));
+  if(u.state=='downloading')d.append(el('progress',{max:100,value:u.progress|0}));
+  if(u.state=='confirm')d.append(el('p',{className:'note'},T('Needs physical confirmation on the device.')));
+  d.append(el('button',{textContent:T('Check'),disabled:!idle,onclick:()=>upost('check')}));
+  if(a)d.append(el('button',{className:'p',textContent:TF('Install {0}',a.version),disabled:!idle,onclick:()=>confirm(TF('Install {0}?',a.version))&&upost('install')}));
+  if(busy||u.state=='confirm'||location.hash=='#update')utimer=setTimeout(upd,busy?1000:3000);
+  if(u.state=='confirm')confirmPoll();
+ }).catch(()=>{utimer=setTimeout(upd,2000)});
+}
+function upost(p){api('update/'+p,{}).then(r=>{msg(r._s<300?'':err(r));upd()})}
+$('ub').onclick=()=>{
+ const f=$('uf').files[0];if(!f){msg(T('Choose a file'));return}
+ const x=new XMLHttpRequest(),pr=$('upr');
+ x.open('POST','/api/update/upload');x.setRequestHeader('Content-Type','application/octet-stream');
+ x.upload.onprogress=e=>{if(e.lengthComputable){pr.max=e.total;pr.value=e.loaded}};
+ x.onload=()=>{pr.hidden=true;let r={};try{r=JSON.parse(x.responseText)}catch(e){}
+  r._s=x.status;msg(x.status==202?T('Uploaded. Waiting for confirmation.'):x.status<300?T('Uploaded'):err(r));$('ub').disabled=false;upd()};
+ x.onerror=()=>{pr.hidden=true;msg(T('Upload failed'));$('ub').disabled=false};
+ pr.hidden=false;pr.value=0;$('ub').disabled=true;msg(T('Uploading…'));x.send(f);
+};
+
+/* ---- password ---- */
+$('pwset').onclick=()=>{const v=$('pw').value;if(v.length<8||v.length>63){msg(T('Password: 8..63 characters'));return}
+ api('password',{password:v}).then(r=>{msg(r.ok?T('Password set'):err(r));$('pw').value='';status()})};
+$('pwdel').onclick=()=>confirm(T('Remove the password?'))&&api('password',{password:''}).then(r=>{msg(r.ok?T('Password removed'):err(r));status()});
+
+applyLang();status();
+</script></body></html>

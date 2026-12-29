@@ -1,0 +1,452 @@
+#include <stddef.h>
+#include <stdint.h>
+
+#include "cycles.h"
+#include "link_msg.h"
+#include "settings.h"
+#include "uistrings.h"
+#include "uistrings_intl.h"
+
+static const char *const table[S_COUNT] = {
+	[S_NONE]				= "",
+
+	[S_GRP_MACHINE]				= "Machine",
+	[S_GRP_DOSING]				= "Dosing",
+	[S_GRP_DISPLAY]				= "Display and sound",
+	[S_GRP_LIGHT]				= "Interior light",
+	[S_GRP_TIME]				= "Time",
+	[S_GRP_UPDATE]				= "Updates",
+	[S_GRP_MQTT]				= "Home Assistant (MQTT)",
+	[S_GRP_CONSUMPTION]			= "Consumption",
+	[S_SET_SHOW_WATER]			= "Show water consumption",
+	[S_SET_SHOW_WATER_HINT]			= "Estimated fill water under the cycle chips",
+	[S_SET_SHOW_ENERGY]			= "Show power consumption",
+	[S_SET_SHOW_ENERGY_HINT]		= "Estimated energy under the cycle chips",
+	[S_SET_SHOW_COST]			= "Show cost",
+	[S_SET_SHOW_COST_HINT]			= "Estimated energy and detergent cost; only shown when a price is set",
+	[S_SET_ENERGY_PRICE]			= "Energy price",
+	[S_SET_ENERGY_PRICE_HINT]		= "Euro cents per kWh; 0 hides the cost. Example: 35 = €0.35/kWh",
+	[S_SET_DETERGENT_PRICE]			= "Detergent price",
+	[S_SET_DETERGENT_PRICE_HINT]		= "Euro cents per dose; 0 omits the detergent cost",
+	[S_SET_FILL]				= "Fill",
+	[S_SET_FILL_HINT]			= "Manual: tank filled by hand. Fixed supply: inlet valve",
+	[S_SET_REMOTE_START]			= "Remote start",
+	[S_SET_REMOTE_START_HINT]		= "Allow MQTT and web UI to start cycles",
+	[S_SET_RESERVOIR]			= "External reservoir",
+	[S_SET_RESERVOIR_HINT]			= "Dosing pumps connected to external reservoirs, cassette is ignored",
+	[S_SET_IGNORE_CASSETTE]			= "Ignore cassette",
+	[S_SET_IGNORE_CASSETTE_HINT]		= "No cassette reading or dosing: use detergent blocks in the machine; overrides reservoir dosing",
+	[S_SET_RESERVOIR_CYCLES]		= "Reservoir size",
+	[S_SET_RESERVOIR_CYCLES_HINT]		= "How many normal cycles of detergent your reservoir contains. The counter goes negative so you can keep track of extra cycles and correct this later",
+	[S_SET_DOSE_DETERGENT]			= "Detergent dose",
+	[S_SET_DOSE_RINSE]			= "Rinse aid dose",
+	[S_SET_DESCALER]			= "Maintenance descaler source",
+	[S_SET_DESCALER_HINT]			= "This only applies to maintenance cycle in external reservoir mode. Reservoir: Uses rinse-aid pump, make sure it's descaler instead of rinse-aid. Off: No descaler, plain water only. Manual: Same as off but pauses and asks you to add descaler by hand.",
+	[S_DESCALER_PUMP]			= "Reservoir",
+	[S_DESCALER_OFF]			= "Off",
+	[S_DESCALER_MANUAL]			= "Manual",
+	[S_SET_PUMP_CHECK]			= "Pump check",
+	[S_SET_PUMP_CHECK_HINT]			= "Warning when a dosing pump does not coast down after a dose (disconnected or seized)",
+	[S_SET_DOSE_PCT_HINT]			= "% of the recipe dose, 0 to 200, 0: off. Low scale may be imprecise, especially rinse aid below 60 %. Not applied to a maintenance cassette which is always emptied.",
+	[S_SET_STANDBY]				= "Display standby",
+	[S_SET_STANDBY_HINT]			= "Seconds without input, 0: never",
+	[S_SET_HIDDEN_CYCLES]			= "Cycles",
+	[S_SET_KEY_SOUND]			= "Key sound",
+	[S_SET_KEY_SOUND_HINT]			= "Click on key press",
+	[S_SET_VOLUME]				= "Volume",
+	[S_SET_VOLUME_HINT]			= "Normal is equivalent to stock",
+	[S_VOLUME_QUIET]			= "Quiet",
+	[S_VOLUME_LOW]				= "Low",
+	[S_VOLUME_NORMAL]			= "Normal",
+	[S_VOLUME_MAX]				= "Max",
+	[S_SET_FILL_MELODY]			= "Tank full melody",
+	[S_SET_START_MELODY]			= "Start melody",
+	[S_SET_FINISH_MELODY]			= "Finish melody",
+	[S_SET_FAULT_MELODY]			= "Fault melody",
+	[S_SET_ATTENTION_MELODY]		= "Attention melody",
+	[S_SET_MELODY_HINT]			= "RTTTL. Empty: built-in, off: none",
+	[S_SET_LED_MODE]			= "Mode",
+	[S_SET_LED_MODE_HINT]			= "Machine state: white idle, cyan running, yellow paused. Red on a fault in all modes",
+	[S_SET_LED_COLOUR]			= "Colour",
+	[S_SET_LED_COLOUR_HINT]			= "Static colour mode",
+	[S_LED_OFF]				= "Off",
+	[S_LED_STATIC]				= "Static colour",
+	[S_LED_STATE]				= "Machine state",
+	[S_LED_GAMING]				= "Gaming",
+	[S_SET_TZ]				= "Time zone",
+	[S_SET_TZ_HINT]				= "POSIX TZ. Example: CET-1CEST,M3.5.0,M10.5.0/3",
+	[S_SET_NTP]				= "NTP server",
+	[S_SET_NTP_HINT]			= "Empty: server from DHCP. Example: time.cloudflare.com",
+	[S_SET_DND]				= "Do not disturb",
+	[S_SET_DND_HINT]			= "A cycle started in these time ranges is automatically delayed until the end of the range. Only available if NTP works.",
+	[S_SET_MQTT_URI]			= "MQTT broker",
+	[S_SET_MQTT_URI_HINT]			= "Empty: MQTT off. Example: mqtt://192.168.1.10:1883",
+	[S_SET_MQTT_USER]			= "MQTT user",
+	[S_SET_MQTT_PASS]			= "MQTT password",
+	[S_SET_MQTT_PREFIX]			= "MQTT discovery prefix",
+	[S_SET_MQTT_PREFIX_HINT]		= "Home Assistant default: homeassistant",
+	[S_SET_UPDATE_CONFIRM]			= "Update confirmation",
+	[S_SET_UPDATE_CONFIRM_HINT]		= "Require physical confirmation for insecure updates (HTTP, direct upload)",
+	[S_SET_UPDATE_CHECK]			= "Update check",
+	[S_SET_UPDATE_CHECK_HINT]		= "Every 24 h, notification only",
+	[S_SET_UPDATE_REPO]			= "Update repository",
+	[S_SET_UPDATE_REPO_HINT]		= "GitHub owner/repository. Empty: none",
+	[S_SET_UPDATE_URL]			= "Update manifest URL",
+	[S_SET_UPDATE_URL_HINT]			= "Overrides the repository. Example: http://192.168.1.10:8000/openrobert-manifest.json",
+
+	[S_OFF]					= "Off",
+	[S_ON]					= "On",
+	[S_BACK]				= "Back",
+	[S_START]				= "Start",
+	[S_BUSY]				= "Busy, try again",
+	[S_REFUSED]				= "Refused: %s",
+	[S_NOT_STARTED]				= "Not started: %s",
+	[S_UPDATE_REFUSED]			= "Update: %s",
+	[S_SETTING_NOT_STORED]			= "Setting not stored",
+	[S_DOOR_OPEN]				= "Door open",
+	[S_PUMP_DET]				= "Detergent pump",
+	[S_PUMP_RINSE]				= "Rinse aid pump",
+	[S_PUMP_BOTH]				= "Dosing pumps",
+	[S_PUMP_NO_COAST]			= "Disconnected or seized",
+	[S_PUMP_NO_COAST_DETAIL]		= "Check the pump connection",
+
+	[S_ACT_START]				= "Start",
+	[S_ACT_OPEN]				= "Open",
+	[S_ACT_CHANGE]				= "Change",
+	[S_ACT_CONFIRM]				= "Confirm",
+	[S_ACT_CANCEL]				= "Cancel",
+	[S_ACT_PAUSE]				= "Pause",
+	[S_ACT_RESUME]				= "Resume",
+	[S_ACT_DRAIN]				= "Drain",
+	[S_ACT_OK]				= "OK",
+	[S_ACT_CONTINUE]			= "Continue",
+	[S_ACT_UPDATE]				= "Update",
+	[S_ACT_REJECT]				= "Reject",
+	[S_ACT_DELETE]				= "Delete",
+	[S_ACT_CANCEL_CYCLE]			= "Cancel cycle",
+	[S_ACT_REWIND]				= "Rewind",
+	[S_TEMP_C]				= "%u \xc2\xb0" "C",
+	[S_NO_HEATING]				= "No heating",
+	[S_IDLE_RECENT]				= "Last used",
+	[S_CONFIRM_LOCAL]			= "Press OK on the device",
+	[S_HINT_NO_SWITCH_OFF]			= "Do not switch off",
+
+	[S_DURATION_H]				= "%u:%02u h",
+	[S_DURATION_MIN]			= "%u min",
+	[S_CUSTOM_TITLE]			= "Custom %u min %u \xc2\xb0" "C",
+
+	[S_CASSETTE]				= "Cassette",
+	[S_SETTINGS]				= "Settings",
+	[S_CUSTOM]				= "Custom",
+	[S_CUSTOM_TIME]				= "Time: %u min",
+	[S_CUSTOM_TEMP]				= "Temperature: %u \xc2\xb0" "C",
+
+	[S_FILL_MANUAL]				= "Manual",
+	[S_FILL_SUPPLY]				= "Fixed supply",
+	[S_FILL_MANUAL_DETAIL]			= "Tank filled via top port",
+	[S_FILL_SUPPLY_DETAIL]			= "Tank filled via inlet valve",
+	[S_DOSE_DETAIL]				= "Cassette slot ignored",
+	[S_CYCLES_SHOWN]			= "%u of %u shown",
+	[S_CYCLE_SHOWN]				= "shown",
+	[S_CYCLE_HIDDEN]			= "hidden",
+	[S_ONE_CYCLE_VISIBLE]			= "You can't hide all cycles",
+	[S_NETWORK]				= "Network",
+	[S_CONNECTED]				= "connected",
+	[S_NOT_CONNECTED]			= "not connected",
+	[S_NETWORK_DETAIL]			= "%s   IP %s",
+	[S_PASSWORD_SET]			= "Password set",
+	[S_NO_PASSWORD]				= "No password",
+	[S_PASSWORD_RESET_ITEM]			= "Reset password",
+	[S_PASSWORD_RESET_CONFIRM]		= "Delete password?",
+	[S_PASSWORD_RESET_DONE]			= "Password deleted",
+	[S_FIRMWARE]				= "Rollback",
+	[S_FIRMWARE_RUNNING]			= "This slot: %s",
+	[S_FIRMWARE_OTHER]			= "Other slot: %s",
+	[S_FIRMWARE_NO_OTHER]			= "Other slot empty",
+	[S_FIRMWARE_SWITCH_CONFIRM]		= "Switch to %s?",
+	[S_FIRMWARE_RESTARTING]			= "Restarting",
+	[S_ACT_SWITCH]				= "Switch",
+	[S_NOT_SET_UP]				= "not set up",
+	[S_SETUP_MODE]				= "setup mode",
+	[S_WIFI]				= "Wi-Fi",
+	[S_WIFI_SETUP]				= "Wi-Fi setup",
+	[S_WIFI_SETUP_START]			= "Starts access point %s",
+	[S_WIFI_SETUP_CONFIRM]			= "Start Wi-Fi setup?",
+	[S_WIFI_SETUP_ACTIVE]			= "Wi-Fi setup active",
+	[S_WIFI_SETUP_JOIN]			= "Join Wi-Fi %s",
+	[S_WIFI_SETUP_OPEN]			= "Open %s",
+
+	[S_CART_READING]			= "Reading",
+	[S_CART_NOT_READ]			= "Not read",
+	[S_CART_NONE]				= "No cassette",
+	[S_CART_COUNT_FULL]			= "%s %u/%u",
+	[S_CART_COUNT]				= "%s %u",
+	[S_CART_UNKNOWN]			= "Unknown",
+	[S_CART_UNKNOWN_TYPE]			= "Unknown cassette type",
+	[S_CART_REWIND_CONFIRM]			= "Rewind to %u?",
+	[S_CART_RESET]				= "Cassette reset",
+	[S_RESERVOIR]				= "Reservoir",
+	[S_RESERVOIR_COUNT_FULL]		= "%d/%u",
+	[S_RESERVOIR_COUNT]			= "%d",
+	[S_RESERVOIR_RESET_CONFIRM]		= "Reset to %u?",
+	[S_RESERVOIR_RESET]			= "Reservoir reset",
+	[S_ACT_RESET]				= "Reset",
+	[S_ACT_START_NOW]			= "Start now",
+	[S_WAIT_START]				= "Starts at %s",
+	[S_WAIT_DOOR]				= "Door must be closed!",
+	[S_WAIT_TANK]				= "Tank not full, cannot start",
+	[S_CART_EMPTY]				= "Cassette empty",
+	[S_CART_CHANGED]			= "Cassette changed",
+	[S_CART_INSERT]				= "Insert cassette or start",
+	[S_START_ANYWAY]			= "Start %s?",
+	[S_CART_ABSENT]				= "No cassette: no dosing",
+	[S_CART_PRIME]				= "New cassette: priming",
+	[S_CART_PURGE]				= "Last cassette use: purging",
+
+	[S_PREFILL]				= "Filling tank",
+	[S_STARTING]				= "Starting",
+	[S_CANCELLING]				= "Cancelling: draining",
+	[S_PH_DRAIN]				= "Draining",
+	[S_PH_FILL]				= "Filling",
+	[S_PH_WASH]				= "Washing",
+	[S_PH_RINSE]				= "Rinsing",
+	[S_PH_DRY]				= "Drying",
+	[S_PH_WAIT]				= "Waiting",
+	[S_PH_UNKNOWN]				= "?",
+	[S_RUN_WATER]				= "%d \xc2\xb0" "C",
+	[S_PAUSED]				= "Paused",
+	[S_PAUSE_WATER]				= "Tank not full",
+	[S_PAUSE_DESCALER]			= "Add descaler and resume",
+	[S_FILL_TANK]				= "Fill the tank",
+	[S_FILL_TANK_HINT]			= "Inlet valve fills the tank until full",
+	[S_DELAY]				= "Delayed start",
+	[S_DELAY_HOUR]			= "Hour",
+	[S_DELAY_MINUTES]		= "Minutes",
+	[S_DELAY_HINT]			= "Program and time",
+	[S_ACT_START_AT]			= "Start at",
+	[S_ACT_FINISH_AT]			= "Finish at",
+	[S_ACT_SCHEDULE]			= "Schedule",
+	[S_SCHED_TOO_SOON]			= "Start would already have passed",
+
+	[S_FAULT_CODE]				= "Fault 0x%02x",
+	[S_FAULT_UNKNOWN]			= "Unknown fault",
+	[S_FAULT_NTC_OPEN]			= "Temperature sensor open",
+	[S_FAULT_NTC_OPEN_ACTION]		= "Check NTC connector",
+	[S_FAULT_NTC_SHORT]			= "Temperature sensor short",
+	[S_FAULT_NTC_SHORT_ACTION]		= "Check NTC wiring",
+	[S_FAULT_NTC_RANGE]			= "Temperature out of range",
+	[S_FAULT_NTC_RANGE_ACTION]		= "Check water temp and NTC",
+	[S_FAULT_OVERTEMP]			= "Water over temperature",
+	[S_FAULT_OVERTEMP_ACTION]		= "Check water temp and relay",
+	[S_FAULT_HEAT]				= "Insufficient heat",
+	[S_FAULT_HEAT_ACTION]			= "Check heater and relay",
+	[S_FAULT_PHASE_TIME]			= "Phase time exceeded",
+	[S_FAULT_CYCLE_TIME]			= "Cycle time exceeded",
+	[S_FAULT_RESTART_ACTION]		= "Restart the cycle",
+	[S_FAULT_OUTPUTS]			= "Output safeguard",
+	[S_FAULT_OUTPUTS_ACTION]		= "Firmware fault, check log",
+	[S_FAULT_VALVE_TIME]			= "Tank not full after 105 s",
+	[S_FAULT_VALVE_TIME_ACTION]		= "Check tap and inlet hose",
+	[S_FAULT_AUX_INPUT]			= "Dosing pump feedback",
+	[S_FAULT_AUX_INPUT_ACTION]		= "Check dosing pumps",
+	[S_FAULT_DOOR_RELEASE]			= "Door release fault",
+	[S_FAULT_DOOR_RELEASE_ACTION]		= "Check door actuator",
+	[S_FAULT_WATCHDOG]			= "Power board watchdog reset",
+	[S_FAULT_WATCHDOG_ACTION]		= "Report logs",
+	[S_FAULT_INTERRUPTED]			= "Cycle interrupted",
+	[S_FAULT_INTERRUPTED_ACTION]		= "Run a drain cycle",
+
+	[S_END_DONE]				= "Cycle finished",
+	[S_END_CANCELLED]			= "Cycle cancelled",
+	[S_END_ABORTED]				= "Cycle fault",
+	[S_END_START_FAILED]			= "Tank not filled",
+	[S_END_CHECK_SUPPLY]			= "Check water supply",
+	[S_END_OTHER]				= "Cycle ended",
+	[S_END_DURATION]			= "Duration %s",
+
+	[S_PB_UPDATE]				= "Power board update",
+	[S_PB_PROTO]				= "Firmware protocol %u, required %u",
+	[S_PB_IMAGE]				= "Update installs included firmware",
+	[S_PB_NO_IMAGE]				= "No power board firmware included",
+	[S_CONNECTING]				= "Connecting",
+	[S_LINK_FAULT]				= "Link fault",
+	[S_LINK_NO_REPLY]			= "No reply for %lu s",
+	[S_UPD_FAILED]				= "Failed: %s, %s",
+	[S_UPD_PROGRESS]			= "%s %u %%",
+
+	[S_CONFIRM_UPDATE]			= "Install update?",
+	[S_CONFIRM_SETTING]			= "Change setting?",
+	[S_CONFIRM_TIMEOUT]			= "Rejects in %u:%02u",
+	[S_CONFIRM_DONE]			= "Confirmed",
+	[S_CONFIRM_REJECTED]			= "Rejected",
+	[S_UPDATE_VERSION]			= "%s \xe2\x86\x92 %s",
+	[S_UPDATE_AVAILABLE]			= "Update available",
+	[S_UPDATE_BUILD]			= "%s, build %s",
+	[S_UPDATE_INSTALLING]			= "Installing update",
+	[S_UPDATE_WRITING]			= "Writing image: %u %%",
+	[S_ACT_INSTALL]				= "Install",
+
+	[S_CYC_DAILY]				= "Daily",
+	[S_CYC_EXPRESS]				= "Express",
+	[S_CYC_GLASS]				= "Glass",
+	[S_CYC_ECO]				= "Eco",
+	[S_CYC_INTENSIVE]			= "Intensive",
+	[S_CYC_FRUIT]				= "Fruit",
+	[S_CYC_MAINTENANCE]			= "Maintenance",
+	[S_CYC_FLUSH]				= "Flush",
+	[S_CYC_CUSTOM]				= "Custom",
+	[S_CYC_EFFICIENT]			= "Efficient",
+	[S_CYC_PRERINSE]			= "Pre-Rinse",
+	[S_CYC_DELICATE]			= "Delicate",
+	[S_CYC_SANITIZE]			= "Sanitize",
+	[S_CYC_DRAIN]			= "Drain",
+	[S_CYC_DAILY_DESC]		= "Everyday wash for normal loads.",
+	[S_CYC_EXPRESS_DESC]		= "Quick wash for light loads.",
+	[S_CYC_GLASS_DESC]		= "Care for glassware and cups.",
+	[S_CYC_ECO_DESC]		= "Long, low-energy everyday wash.",
+	[S_CYC_INTENSIVE_DESC]		= "Heavy wash for pots and pans.",
+	[S_CYC_FRUIT_DESC]		= "Cool rinse for fruit and produce.",
+	[S_CYC_MAINTENANCE_DESC]		= "Machine clean with descaler.",
+	[S_CYC_FLUSH_DESC]		= "Empties water for transport.",
+	[S_CYC_CUSTOM_DESC]		= "Set time and temperature.",
+	[S_CYC_EFFICIENT_DESC]		= "Fast, balanced everyday wash.",
+	[S_CYC_PRERINSE_DESC]		= "Rinses food before it dries.",
+	[S_CYC_DELICATE_DESC]		= "Gentle for glasses and plastics.",
+	[S_CYC_SANITIZE_DESC]		= "Thermal hygiene for dishes.",
+	[S_CYC_DRAIN_DESC]		= "Pumps out remaining water.",
+
+	[S_ERR_REMOTE_START]			= "remote start disabled",
+	[S_ERR_BUSY]				= "busy",
+	[S_ERR_STATE]				= "not allowed while a cycle or update runs or a start waits",
+	[S_ERR_PARAM]				= "invalid parameter",
+	[S_ERR_INCOMPATIBLE]			= "STM32 protocol incompatible",
+	[S_ERR_LINK]				= "link",
+	[S_ERR_CART]				= "cassette",
+	[S_ERR_UPDATE]				= "STM32 update refused",
+	[S_ERR_TIMEOUT]				= "timeout",
+	[S_ERR_SOURCE]				= "not allowed from this source",
+	[S_ERR_TANK]				= "tank not full",
+	[S_ERR_FILL]				= "fill mode is not fixed supply",
+	[S_ERR_TIME]				= "clock not set",
+	[S_CART_ERR_LINK]			= "No reply",
+	[S_CART_ERR_CYCLE]			= "Cycle running",
+	[S_CART_ERR_NONE]			= "No cassette",
+	[S_CART_ERR_TYPE]			= "Unknown cassette type",
+	[S_CART_ERR_WRITE]			= "Cassette write failed",
+	[S_CART_ERR_VERIFY]			= "Cassette verify failed",
+	[S_CART_ERR_RECIPE]			= "Invalid cycle",
+	[S_SET_ERR_ID]				= "unknown setting",
+	[S_SET_ERR_ACCESS]			= "not changeable from this source",
+	[S_SET_ERR_VALUE]			= "invalid value",
+	[S_SET_ERR_CONFIRM]			= "waits for confirmation on the device",
+	[S_SET_ERR_REFUSED]			= "confirmation refused: another one pending or cycle running",
+
+	[S_SET_LANGUAGE]			= "Language",
+	[S_SET_LANGUAGE_HINT]			= "Device screen and web interface",
+	[S_LANG_EN]				= "English",
+	[S_LANG_FR]				= "Fran\xc3\xa7" "ais",
+	[S_LANG_DE]				= "Deutsch",
+	[S_LANG_NL]				= "Nederlands",
+	[S_LANG_ES]				= "Espa\xc3\xb1ol",
+	[S_LANG_IT]				= "Italiano",
+};
+
+static const char *const *const tables[LANG_COUNT] = {
+	[LANG_EN] = table,
+	[LANG_FR] = ui_table_fr,
+	[LANG_DE] = ui_table_de,
+	[LANG_NL] = ui_table_nl,
+	[LANG_ES] = ui_table_es,
+	[LANG_IT] = ui_table_it,
+};
+
+const char *str(enum str_id id)
+{
+	uint32_t l = settings_get(SET_LANGUAGE);
+	const char *s = NULL;
+
+	if ((unsigned)id >= S_COUNT)
+		return "";
+	if (l < LANG_COUNT && tables[l])
+		s = tables[l][id];
+	if (!s)
+		s = table[id];
+	return s ? s : "";
+}
+
+static const enum str_id cycle_str[CYC_COUNT] = {
+	[CYC_DAILY] = S_CYC_DAILY, [CYC_EXPRESS] = S_CYC_EXPRESS, [CYC_GLASS] = S_CYC_GLASS, [CYC_ECO] = S_CYC_ECO,
+	[CYC_INTENSIVE] = S_CYC_INTENSIVE, [CYC_FRUIT] = S_CYC_FRUIT, [CYC_MAINTENANCE] = S_CYC_MAINTENANCE,
+	[CYC_FLUSH] = S_CYC_FLUSH, [CYC_CUSTOM] = S_CYC_CUSTOM, [CYC_EFFICIENT] = S_CYC_EFFICIENT,
+	[CYC_PRE_RINSE] = S_CYC_PRERINSE, [CYC_DELICATE] = S_CYC_DELICATE, [CYC_SANITIZE] = S_CYC_SANITIZE,
+};
+
+static const enum str_id cycle_desc_str[CYC_COUNT] = {
+	[CYC_DAILY] = S_CYC_DAILY_DESC, [CYC_EXPRESS] = S_CYC_EXPRESS_DESC, [CYC_GLASS] = S_CYC_GLASS_DESC,
+	[CYC_ECO] = S_CYC_ECO_DESC, [CYC_INTENSIVE] = S_CYC_INTENSIVE_DESC, [CYC_FRUIT] = S_CYC_FRUIT_DESC,
+	[CYC_MAINTENANCE] = S_CYC_MAINTENANCE_DESC, [CYC_FLUSH] = S_CYC_FLUSH_DESC, [CYC_CUSTOM] = S_CYC_CUSTOM_DESC,
+	[CYC_EFFICIENT] = S_CYC_EFFICIENT_DESC, [CYC_PRE_RINSE] = S_CYC_PRERINSE_DESC,
+	[CYC_DELICATE] = S_CYC_DELICATE_DESC, [CYC_SANITIZE] = S_CYC_SANITIZE_DESC,
+};
+
+const char *cycle_name(uint8_t id)
+{
+	return id < CYC_COUNT ? str(cycle_str[id]) : "";
+}
+
+const char *cycle_desc(uint8_t id)
+{
+	return id < CYC_COUNT ? str(cycle_desc_str[id]) : "";
+}
+
+const char *cycle_recipe_display(uint8_t recipe)
+{
+	for (uint8_t c = 0; c < CYC_COUNT; c++)
+		if (c != CYC_CUSTOM && cycle_get(c)->recipe == recipe)
+			return cycle_name(c);
+	return recipe == LINK_RCP_UPLOADED ? str(S_CYC_CUSTOM) : cycle_recipe_name(recipe);
+}
+
+struct fault_text {
+	uint8_t code;
+	enum str_id text;
+	enum str_id action;
+};
+
+static const struct fault_text faults[] = {
+	{ LINK_FAULT_NTC_OPEN,		S_FAULT_NTC_OPEN,	S_FAULT_NTC_OPEN_ACTION },
+	{ LINK_FAULT_NTC_SHORT,		S_FAULT_NTC_SHORT,	S_FAULT_NTC_SHORT_ACTION },
+	{ LINK_FAULT_NTC_RANGE,		S_FAULT_NTC_RANGE,	S_FAULT_NTC_RANGE_ACTION },
+	{ LINK_FAULT_OVERTEMP,		S_FAULT_OVERTEMP,	S_FAULT_OVERTEMP_ACTION },
+	{ LINK_FAULT_HEAT_NO_EFFECT,	S_FAULT_HEAT,		S_FAULT_HEAT_ACTION },
+	{ LINK_FAULT_PHASE_TIME,	S_FAULT_PHASE_TIME,	S_FAULT_RESTART_ACTION },
+	{ LINK_FAULT_CYCLE_TIME,	S_FAULT_CYCLE_TIME,	S_FAULT_RESTART_ACTION },
+	{ LINK_FAULT_OUTPUTS,		S_FAULT_OUTPUTS,	S_FAULT_OUTPUTS_ACTION },
+	{ LINK_FAULT_VALVE_TIME,	S_FAULT_VALVE_TIME,	S_FAULT_VALVE_TIME_ACTION },
+	{ LINK_FAULT_AUX_INPUT,		S_FAULT_AUX_INPUT,	S_FAULT_AUX_INPUT_ACTION },
+	{ LINK_FAULT_DOOR_RELEASE,	S_FAULT_DOOR_RELEASE,	S_FAULT_DOOR_RELEASE_ACTION },
+	{ LINK_FAULT_WATCHDOG,		S_FAULT_WATCHDOG,	S_FAULT_WATCHDOG_ACTION },
+	{ LINK_FAULT_INTERRUPTED,	S_FAULT_INTERRUPTED,	S_FAULT_INTERRUPTED_ACTION },
+};
+
+static const struct fault_text *fault_lookup(uint8_t code)
+{
+	for (size_t i = 0; i < sizeof(faults) / sizeof(faults[0]); i++)
+		if (faults[i].code == code)
+			return &faults[i];
+	return NULL;
+}
+
+enum str_id str_fault(uint8_t code)
+{
+	const struct fault_text *f = fault_lookup(code);
+
+	return f ? f->text : S_FAULT_UNKNOWN;
+}
+
+enum str_id str_fault_action(uint8_t code)
+{
+	const struct fault_text *f = fault_lookup(code);
+
+	return f ? f->action : S_NONE;
+}

@@ -1,0 +1,14 @@
+menu "openrinse"
+
+config OPENRINSE_LINK_RS485
+	bool "Link over RS485 (UART2 TX23/RX22/DE5)"
+	default n
+	help
+	  Fallback link transport. Default is the direct UART pair (UART1 TX21/RX26). The STM32 must be built
+	  with the same OPENRINSE_LINK_PORT.
+
+config OPENRINSE_LINK_BAUD
+	int "Link baud rate"
+	default 115200
+
+endmenu
