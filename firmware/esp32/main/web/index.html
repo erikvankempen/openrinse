@@ -50,6 +50,13 @@ pre{white-space:pre-wrap;margin:.3em 0;font:inherit}
 .tbar button{margin:0;padding:.25em .6em;font-size:.8em}
 @media(max-width:36em){.tgrid{min-width:0;gap:0}.tgrid button{font-size:.55em}.tgrid b{font-size:.62em}}
 #histtot dl{margin:.2em 0}
+.chart{margin-top:.35em}
+.chart svg{display:block;width:100%;height:auto}
+.chart .empty{color:#666;padding:.25em 0}
+.chartbtns{display:flex;flex-wrap:wrap;gap:.3em;margin:.1em 0 .2em}
+.chartbtns button{margin:0;padding:.25em .6em;font-size:.85em}
+.chartbtns button.on{background:#2a5d9f;color:#fff}
+#havg{display:block;color:#555;margin-top:.25em}
 </style></head><body>
 <header><h1>OpenRobert</h1><span id="hs"></span></header>
 <nav id="nav"><a href="#status" data-i="Status"></a><a href="#control" data-i="Control"></a><a href="#history" data-i="History"></a><a href="#settings" data-i="Settings"></a><a href="#cassette" data-i="Cassette"></a><a href="#log" data-i="Log"></a><a href="#update" data-i="Update"></a><a href="#password" data-i="Password"></a><a href="/debug" class="dbg" data-i="Debug"></a></nav>
@@ -75,8 +82,11 @@ pre{white-space:pre-wrap;margin:.3em 0;font:inherit}
 
 <section id="history">
 <div class="card" id="histtot"><dl id="htdl"></dl></div>
+<div class="card"><h2 data-i="Usage per cycle">Usage per cycle</h2>
+<div class="chartbtns" id="hcbtn"><button data-m="energy" data-i="Energy">Energy</button><button data-m="water" data-i="Water">Water</button><button data-m="cost" data-i="Cost">Cost</button><button data-m="duration" data-i="Duration">Duration</button></div>
+<div id="hchart" class="chart"></div><small id="havg"></small></div>
 <div class="card"><dl id="hmdl"></dl><button id="hmreset" data-i="Reset maintenance"></button></div>
-<div class="card"><dl id="hhdl"></dl></div>
+<div class="card"><dl id="hhdl"></dl><div id="hhchart" class="chart"></div></div>
 <div class="card"><table><tbody id="hruns"></tbody></table></div>
 <div class="card"><button id="href" data-i="Refresh"></button><button id="hclear" class="w" data-i="Clear history"></button></div>
 </section>
@@ -108,6 +118,8 @@ const TX={"fr":{"({0})":"({0})","Add":"Ajouter","All":"Tous","Applied after rebo
 
 [["fr",{"All off-peak": "Tout en heures creuses", "None": "Aucune", "Dutch 23–07 + weekend": "Néerlandais 23–07 + week-end", "Click a day to toggle the whole day": "Cliquez un jour pour basculer toute la journée"}],["de",{"All off-peak": "Alles günstig", "None": "Keine", "Dutch 23–07 + weekend": "Niederländisch 23–07 + Wochenende", "Click a day to toggle the whole day": "Tag anklicken, um den ganzen Tag umzuschalten"}],["nl",{"All off-peak": "Alles dal", "None": "Geen", "Dutch 23–07 + weekend": "Nederlands 23–07 + weekend", "Click a day to toggle the whole day": "Klik op een dag om de hele dag om te schakelen"}],["es",{"All off-peak": "Todo valle", "None": "Ninguna", "Dutch 23–07 + weekend": "Países Bajos 23–07 + fin de semana", "Click a day to toggle the whole day": "Haga clic en un día para alternar el día completo"}],["it",{"All off-peak": "Tutto fuori punta", "None": "Nessuna", "Dutch 23–07 + weekend": "Paesi Bassi 23–07 + weekend", "Click a day to toggle the whole day": "Clicca un giorno per attivare/disattivare l'intera giornata"}]].forEach(([l,o])=>Object.assign(TX[l],o));
 
+
+[["fr", {"Usage per cycle": "Utilisation par cycle", "Average per cycle": "Moyenne par cycle", "Average": "Moyenne", "Faults": "Défauts", "not measured yet": "pas encore mesuré", "No heating-rate samples yet. The next normal wash records one.": "Pas encore de mesure de chauffage. Le prochain cycle normal en enregistre une.", "No fill-time samples yet. Recorded when the tank is refilled.": "Pas encore de temps de remplissage. Enregistré lors du prochain remplissage du réservoir."}], ["de", {"Usage per cycle": "Verbrauch pro Programm", "Average per cycle": "Durchschnitt pro Programm", "Average": "Durchschnitt", "Faults": "Fehler", "not measured yet": "noch nicht gemessen", "No heating-rate samples yet. The next normal wash records one.": "Noch keine Aufheizrate gemessen. Der nächste normale Waschgang erfasst eine.", "No fill-time samples yet. Recorded when the tank is refilled.": "Noch keine Befüllzeit gemessen. Wird beim nächsten Befüllen des Tanks erfasst."}], ["nl", {"Usage per cycle": "Verbruik per cyclus", "Average per cycle": "Gemiddelde per cyclus", "Average": "Gemiddelde", "Faults": "Fouten", "not measured yet": "nog niet gemeten", "No heating-rate samples yet. The next normal wash records one.": "Nog geen opwarmsnelheid gemeten. De volgende normale wasbeurt legt er een vast.", "No fill-time samples yet. Recorded when the tank is refilled.": "Nog geen vultijd gemeten. Wordt vastgelegd wanneer de tank opnieuw wordt gevuld."}], ["es", {"Usage per cycle": "Consumo por ciclo", "Average per cycle": "Media por ciclo", "Average": "Media", "Faults": "Fallos", "not measured yet": "aún no medido", "No heating-rate samples yet. The next normal wash records one.": "Aún no hay muestras de calentamiento. El siguiente lavado normal registrará una.", "No fill-time samples yet. Recorded when the tank is refilled.": "Aún no hay muestras de tiempo de llenado. Se registrará al volver a llenar el depósito."}], ["it", {"Usage per cycle": "Consumo per ciclo", "Average per cycle": "Media per ciclo", "Average": "Media", "Faults": "Guasti", "not measured yet": "non ancora misurato", "No heating-rate samples yet. The next normal wash records one.": "Ancora nessun campione di riscaldamento. Il prossimo lavaggio normale ne registra uno.", "No fill-time samples yet. Recorded when the tank is refilled.": "Ancora nessun campione di tempo di riempimento. Registrato al prossimo riempimento del serbatoio."}]].forEach(([l,o])=>Object.assign(TX[l],o));
 function T(s){return LANG!='en'&&TX[LANG]&&TX[LANG][s]!==undefined?TX[LANG][s]:s}
 function TF(s,...a){let t=T(s);a.forEach((v,i)=>t=t.split('{'+i+'}').join(v));return t}
 function applyLang(){
@@ -362,19 +374,71 @@ $('crewind').onclick=()=>confirm(T(RES?'Reset the reservoir counter?':'Rewind th
 function eur(e4){return '€'+(e4/10000).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
 function eur2(e4){return '€'+(e4/10000).toFixed(4)}
 function ci(s){return T(s)||s}
+const SVGNS='http://www.w3.org/2000/svg';
+let HM='energy',H={};
+function sv(tag,attrs,text){const e=document.createElementNS(SVGNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e}
+function shortDate(r){if(r.start_unix){const d=new Date(r.start_unix*1000);return String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')}return r.start?r.start.slice(5,10):('#'+r.seq)}
+function chartFmt(kind,v){if(kind=='energy')return Math.round(v)+' Wh';if(kind=='water')return v.toFixed(1)+' L';if(kind=='cost')return '€'+v.toFixed(2);return Math.round(v)+' min'}
+const METRICS={energy:{v:r=>r.energy_wh||0},water:{v:r=>r.water_ml/1000},cost:{v:r=>r.cost_e4/10000},duration:{v:r=>(r.duration_s||0)/60}};
+function niceAxis(v){if(!(v>0))return{top:1,step:1};const raw=v/4,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p,nf=f<=1?1:f<=2?2:f<=5?5:10,step=nf*p;return{top:Math.max(step,Math.ceil(v/step)*step),step}}
+function barChart(box,recs){
+ box.replaceChildren();
+ if(!recs.length){box.append(el('div',{className:'empty'},T('No runs recorded')));return}
+ const m=METRICS[HM],pts=recs.map(r=>({v:m.v(r),label:(r.start||('#'+r.seq)),short:shortDate(r)}));
+ const W=520,Hh=180,L=46,R=8,Tp=14,B=26,iw=W-L-R,ih=Hh-Tp-B,n=pts.length;
+ const ax=niceAxis(Math.max(...pts.map(p=>p.v),0)),yFor=v=>Tp+ih-(v/ax.top)*ih;
+ const svg=sv('svg',{viewBox:`0 0 ${W} ${Hh}`,role:'img'});
+ for(let v=0;v<=ax.top+ax.step/1000;v+=ax.step){const y=yFor(v);svg.append(sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#e6e3de','stroke-width':1}));svg.append(sv('text',{x:L-5,y:y+3,'text-anchor':'end','font-size':10,fill:'#666'},chartFmt(HM,v)));}
+ const slot=iw/n,bw=Math.max(3,Math.min(26,slot*.72)),lstep=Math.max(1,Math.ceil(n/8));
+ pts.forEach((p,i)=>{const x=L+slot*(i+.5),y=yFor(p.v),h=Math.max(0,Tp+ih-y);const r=sv('rect',{x:x-bw/2,y:y,width:bw,height:h,rx:2,fill:'#2a5d9f'});r.append(sv('title',{},p.label+': '+chartFmt(HM,p.v)));svg.append(r);if(i%lstep==0||i==n-1)svg.append(sv('text',{x:x,y:Hh-8,'text-anchor':'middle','font-size':10,fill:'#666'},p.short));});
+ const av=pts.reduce((a,p)=>a+p.v,0)/n;
+ if(av>0){const y=yFor(av);svg.append(sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#b33','stroke-width':1,'stroke-dasharray':'4 3'}));svg.append(sv('text',{x:W-R,y:y-3,'text-anchor':'end','font-size':9,fill:'#b33'},T('Average')));}
+ box.append(svg);
+}
+function trendChart(box,pts,color,fmt,baseline,title,empty){
+ const valid=pts.map((p,i)=>({...p,i})).filter(p=>p.v!=null);
+ if(!valid.length){box.append(el('div',{className:'empty'},title+': '+empty));return}
+ const W=520,Hh=150,L=58,R=12,Tp=20,B=24,iw=W-L-R,ih=Hh-Tp-B,n=pts.length;
+ const ax=niceAxis(Math.max(...valid.map(p=>p.v),baseline||0,0)),yFor=v=>Tp+ih-(v/ax.top)*ih;
+ const xFor=i=>L+(n===1?iw/2:iw*i/(n-1));
+ const svg=sv('svg',{viewBox:`0 0 ${W} ${Hh}`,role:'img'});
+ svg.append(sv('text',{x:L-50,y:12,'font-size':11,fill:'#555'},title));
+ for(let v=0;v<=ax.top+ax.step/1000;v+=ax.step){const y=yFor(v);svg.append(sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#e6e3de','stroke-width':1}));svg.append(sv('text',{x:L-5,y:y+3,'text-anchor':'end','font-size':10,fill:'#666'},fmt(v)));}
+ if(valid.length>1){svg.append(sv('path',{d:valid.map((p,k)=>(k?'L':'M')+xFor(p.i).toFixed(1)+' '+yFor(p.v).toFixed(1)).join(' '),fill:'none',stroke:color,'stroke-width':2}));}
+ valid.forEach(p=>{const c=sv('circle',{cx:xFor(p.i),cy:yFor(p.v),r:3,fill:color});c.append(sv('title',{},p.label+': '+fmt(p.v)));svg.append(c);});
+ if(baseline!=null){const y=yFor(baseline);svg.append(sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#666','stroke-width':1,'stroke-dasharray':'3 3'}));}
+ const step=Math.max(1,Math.ceil(n/4));pts.forEach((p,i)=>{if(i%step==0||i===n-1)svg.append(sv('text',{x:xFor(i),y:Hh-7,'text-anchor':'middle','font-size':10,fill:'#666'},p.short));});
+ box.append(svg);
+}
+function drawHistCharts(){
+ document.querySelectorAll('#hcbtn button').forEach(b=>b.classList.toggle('on',b.dataset.m===HM));
+ const recs=(H.records||[]).slice().reverse();
+ barChart($('hchart'),recs);
+ if(recs.length){const sum=f=>recs.reduce((a,r)=>a+f(r),0)/recs.length;
+  $('havg').textContent=T('Average per cycle')+': '+Math.round(sum(r=>r.energy_wh||0))+' Wh · '+(sum(r=>r.water_ml||0)/1000).toFixed(1)+' L · €'+(sum(r=>r.cost_e4||0)/10000).toFixed(2)+' · '+Math.round(sum(r=>r.duration_s||0)/60)+' min';
+ } else $('havg').textContent='';
+ const he=H.health||{};
+ const hpts=recs.map((r,i)=>({v:(r.heat_rate_c!=null&&r.heat_rate_c>0)?r.heat_rate_c/100:null,label:(r.start||('#'+r.seq)),short:shortDate(r),i}));
+ const fpts=recs.map((r,i)=>({v:(r.prefill_s!=null&&r.prefill_s>1)?r.prefill_s:null,label:(r.start||('#'+r.seq)),short:shortDate(r),i}));
+ const box=$('hhchart');box.replaceChildren();
+ trendChart(box,hpts,'#2a5d9f',v=>v.toFixed(2)+' K/min',he.baseline_heat_rate_c!=null?he.baseline_heat_rate_c/100:null,T('Heating rate'),T('No heating-rate samples yet. The next normal wash records one.'));
+ trendChart(box,fpts,'#8a5a00',v=>Math.round(v)+' s',he.baseline_prefill_s!=null?he.baseline_prefill_s:null,T('Fill time'),T('No fill-time samples yet. Recorded when the tank is refilled.'));
+}
 function hist(){
  api('history?n=20').then(h=>{
   if(!h||!h.totals)return;
+  H=h;
   const t=h.totals,m=h.maintenance,he=h.health||{};
   dl('htdl',[[T('Total cycles'),t.cycles],[T('Total water'),(t.water_ml/1000).toFixed(1)+' L'],[T('Total energy'),(t.energy_wh/1000).toFixed(2)+' kWh'],[T('Total cost'),eur(t.cost_e4)]]);
   dl('hmdl',[[T('Cycles since cleaning'),m.cycles+' / '+m.interval+(m.due?' ('+T('Maintenance due')+')':'')],[T('Last reset'),m.last_reset_unix?new Date(m.last_reset_unix*1000).toLocaleDateString():T('never')]]);
   const issues=(he.issues||0),txt=[];
   if(issues&1)txt.push(T('heating trend down'));if(issues&2)txt.push(T('fill time rising'));if(issues&4)txt.push(T('repeated faults'));
-  dl('hhdl',[[T('Health'),
-   issues?el('span',{className:'bad'},txt.join('; ')):T('ok')],
-   he.heat_rate_c!==undefined&&[T('Heating rate'),(he.heat_rate_c/100).toFixed(2)+' K/min'+(he.baseline_heat_rate_c!==undefined?' ('+T('baseline')+' '+(he.baseline_heat_rate_c/100).toFixed(2)+')':'')],
-   he.prefill_s!==undefined&&[T('Fill time'),he.prefill_s+' s'+(he.baseline_prefill_s!==undefined?' ('+T('baseline')+' '+he.baseline_prefill_s+' s)':'')]
-  ].filter(Boolean));
+  const hr=[[T('Health'),issues?el('span',{className:'bad'},txt.join('; ')):T('ok')],
+   [T('Heating rate'),he.heat_rate_c!==undefined?(he.heat_rate_c/100).toFixed(2)+' K/min'+(he.baseline_heat_rate_c!==undefined?' ('+T('baseline')+' '+(he.baseline_heat_rate_c/100).toFixed(2)+')':''):T('not measured yet')],
+   [T('Fill time'),he.prefill_s!==undefined?he.prefill_s+' s'+(he.baseline_prefill_s!==undefined?' ('+T('baseline')+' '+he.baseline_prefill_s+' s)':''):T('not measured yet')],
+   [T('Faults'),String(he.faults||0)]];
+  dl('hhdl',hr);
+  drawHistCharts();
   const rows=h.records||[];
   const head=el('tr',{},...['When','Cycle','Result','Duration','Energy','Water','Cost'].map(k=>el('td',{},T(k))));
   $('hruns').replaceChildren(head,...rows.map(r=>{
@@ -391,6 +455,7 @@ function hist(){
   if(!rows.length)$('hruns').append(el('tr',{},el('td',{colspan:7},T('No runs recorded'))));
  });
 }
+document.querySelectorAll('#hcbtn button').forEach(b=>b.onclick=()=>{HM=b.dataset.m;drawHistCharts()});
 $('href').onclick=hist;
 $('hmreset').onclick=()=>confirm(T('Reset the maintenance counter?'))&&api('maintenance_reset',{}).then(r=>{msg(r.ok?T('Done'):err(r));hist()});
 $('hclear').onclick=()=>confirm(T('Clear history?'))&&api('history/clear',{}).then(r=>{msg(r.ok?T('Done'):err(r));hist()});
