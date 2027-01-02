@@ -632,6 +632,7 @@ static esp_err_t history_get(httpd_req_t *req)
 		cJSON_AddNumberToObject(o, "seq", r->seq);
 		if (r->start_unix) {
 			add_time(o, "start", (time_t)r->start_unix);
+			cJSON_AddNumberToObject(o, "start_unix", (double)r->start_unix);
 		}
 		cJSON_AddNumberToObject(o, "duration_s", r->duration_s);
 		cJSON_AddStringToObject(o, "cycle", d ? d->key : "unknown");
@@ -646,9 +647,9 @@ static esp_err_t history_get(httpd_req_t *req)
 		cJSON_AddNumberToObject(o, "energy_wh", r->energy_wh);
 		cJSON_AddNumberToObject(o, "water_ml", r->water_ml);
 		cJSON_AddNumberToObject(o, "cost_e4", r->cost_e4);
-		if (r->heat_rate_c != HIST_UNKNOWN_U16)
+		if (r->heat_rate_c != HIST_UNKNOWN_U16 && r->heat_rate_c != 0)
 			cJSON_AddNumberToObject(o, "heat_rate_c", r->heat_rate_c);
-		if (r->prefill_s != HIST_UNKNOWN_U16)
+		if (r->prefill_s != HIST_UNKNOWN_U16 && r->prefill_s > 1)
 			cJSON_AddNumberToObject(o, "prefill_s", r->prefill_s);
 		cJSON_AddItemToArray(arr, o);
 	}

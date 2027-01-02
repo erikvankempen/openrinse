@@ -9,6 +9,7 @@
 #include "board.h"
 #include "commands.h"
 #include "evlog.h"
+#include "health.h"
 #include "hist_store.h"
 #include "link_master.h"
 #include "monitor.h"
@@ -44,6 +45,7 @@ static struct {
 	uint32_t seg_ms;
 	uint8_t seg_phase;
 	bool prefill_active;
+	bool prefill_done;
 	uint32_t prefill_ms;
 	uint16_t prefill_s;
 } cyc;
@@ -141,9 +143,10 @@ static void finish_cycle(const struct linkm_snapshot *s)
 	if (cyc.flags & 2 && cyc.prefill_s != HIST_UNKNOWN_U16)
 		rec.prefill_s = cyc.prefill_s;
 	if (cyc.heat_ms >= 60000 && cyc.heat_delta > 0) {
-		uint32_t r = (uint32_t)cyc.heat_delta * 600u / cyc.heat_ms;
+		uint16_t rate = health_heat_rate_c(cyc.heat_delta, cyc.heat_ms);
 
-		rec.heat_rate_c = r > 0xfffe ? 0xfffe : (uint16_t)r;
+		if (rate != HIST_UNKNOWN_U16)
+			rec.heat_rate_c = rate;
 	}
 	if (hist_ring_append(&ring, &rec)) {
 		uint8_t before = stats.health_warn;
@@ -198,19 +201,33 @@ static void sample_health(const struct linkm_snapshot *s)
 		cyc.seg_phase = type;
 	}
 	if (cyc.fixed_supply) {
-		if (s->status_valid && s->st.state == LINK_ST_PREFILL) {
-			if (!cyc.prefill_active) {
+		bool in_prefill = s->status_valid && s->st.state == LINK_ST_PREFILL;
+		bool full = s->status_valid && (s->st.inputs & LINK_IN_TANK_FULL);
+
+		if (in_prefill && !cyc.prefill_done) {
+			if (cyc.prefill_active) {
+				if (full) {
+					uint32_t d = (now_ms() - cyc.prefill_ms) / 1000;
+
+					if (d > 0 && d <= 0xfffd)
+						cyc.prefill_s = (uint16_t)d;
+					cyc.prefill_active = false;
+					cyc.prefill_done = true;
+				}
+			} else if (full) {
+				cyc.prefill_done = true;	// tank was already full: no fill time to measure
+			} else {
 				cyc.prefill_active = true;
 				cyc.prefill_ms = now_ms();
 			}
-			if (s->st.inputs & LINK_IN_TANK_FULL) {
-				uint32_t d = (now_ms() - cyc.prefill_ms) / 1000;
-
-				cyc.prefill_s = d > 0xfffd ? 0xfffd : (uint16_t)(d ? d : 1);
-				cyc.prefill_active = false;
-			}
 		} else if (cyc.prefill_active) {
+			uint32_t d = (now_ms() - cyc.prefill_ms) / 1000;
+
+			if (s->status_valid && s->st.state == LINK_ST_RUNNING && full &&
+			    d > 0 && d <= 0xfffd)
+				cyc.prefill_s = (uint16_t)d;
 			cyc.prefill_active = false;
+			cyc.prefill_done = true;
 		}
 	}
 }

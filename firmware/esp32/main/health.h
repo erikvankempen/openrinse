@@ -26,5 +26,9 @@ struct health_result {
 	uint8_t faults;		// aborted ends in the last 10 samples
 };
 
+// Heat rate in 0.01 K/min from a temperature rise in 0.1 °C over duration in milliseconds.
+// Returns 0xffff when the measurement is too short or has no usable rise.
+uint16_t health_heat_rate_c(int32_t delta_dc, uint32_t dur_ms);
+
 // samples are ordered oldest to newest; the last sample is the one just recorded.
 void health_eval(const struct health_sample *samples, unsigned n, struct health_result *out);
